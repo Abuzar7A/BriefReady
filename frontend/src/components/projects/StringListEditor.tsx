@@ -107,15 +107,15 @@ export function StringListEditor({
           {items.map((item, index) => (
             <li
               key={`${item}-${index}`}
-              className="flex items-center justify-between gap-2 rounded-lg border border-border bg-slate-50/80 px-3 py-2 text-sm text-slate-800"
+              className="v2-rise flex items-center justify-between gap-2 rounded-[10px] border border-border bg-background/80 px-3 py-2 text-sm text-foreground"
             >
-              <span className="break-words">{item}</span>
+              <span className="min-w-0 break-words">{item}</span>
               <button
                 type="button"
                 onClick={() => handleRemove(index)}
                 disabled={disabled}
                 aria-label={`Remove ${item}`}
-                className="shrink-0 rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 disabled:pointer-events-none"
+                className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:pointer-events-none cursor-pointer"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

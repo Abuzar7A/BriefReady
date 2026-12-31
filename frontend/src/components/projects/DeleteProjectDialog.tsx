@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -54,16 +54,19 @@ export function DeleteProjectDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-slate-900">
-            <AlertTriangle className="h-5 w-5 text-destructive" />
-            Delete Project
+      <DialogContent className="rounded-[20px] border-border bg-card p-6 shadow-[0_24px_60px_-18px_rgb(12_18_41/0.42),0_6px_16px_rgb(12_18_41/0.1)] sm:max-w-[420px]">
+        <DialogHeader className="space-y-3 text-left">
+          <div
+            aria-hidden="true"
+            className="grid h-11 w-11 place-items-center rounded-[14px] bg-miss-bg text-miss"
+          >
+            <Trash2 className="h-5 w-5" />
+          </div>
+          <DialogTitle className="text-[18px] font-semibold tracking-tight text-foreground">
+            Delete “{projectTitle}”?
           </DialogTitle>
-          <DialogDescription>
-            Are you sure you want to permanently delete{" "}
-            <span className="font-semibold text-slate-800">{projectTitle}</span>?
-            This action removes all saved intake data from the database and
+          <DialogDescription className="text-sm leading-relaxed text-muted-foreground">
+            This permanently removes all saved intake data from the database and
             cannot be undone.
           </DialogDescription>
         </DialogHeader>
@@ -74,10 +77,10 @@ export function DeleteProjectDialog({
           </Alert>
         )}
 
-        <DialogFooter>
+        <DialogFooter className="mt-2 gap-2 sm:justify-end">
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             onClick={() => handleOpenChange(false)}
             disabled={isDeleting}
           >
@@ -90,7 +93,7 @@ export function DeleteProjectDialog({
             disabled={isDeleting}
           >
             {isDeleting && <Loader2 className="h-4 w-4 animate-spin" />}
-            {isDeleting ? "Deleting..." : "Delete Project"}
+            {isDeleting ? "Deleting..." : "Delete"}
           </Button>
         </DialogFooter>
       </DialogContent>

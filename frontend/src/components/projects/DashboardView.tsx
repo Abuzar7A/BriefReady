@@ -1,8 +1,9 @@
+import type { CSSProperties } from "react";
 import {
-  Activity,
   ArrowRight,
-  CheckCircle2,
-  Clock,
+  CircleCheck,
+  CircleDashed,
+  CircleHelp,
   Database,
   FileEdit,
   FolderKanban,
@@ -11,19 +12,10 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { formatCurrencyRange, formatRelativeDate } from "@/lib/utils";
+import { cn, formatRelativeDate } from "@/lib/utils";
 import type { HealthResponse, ProjectRead } from "@/types/project";
-import { getCategoryLabel, STATUS_META } from "@/components/projects/projectMeta";
+import { getCategoryLabel, STAGE_META } from "@/components/projects/projectMeta";
 
 interface DashboardViewProps {
   projects: ProjectRead[];
@@ -38,6 +30,31 @@ interface DashboardViewProps {
   onCreateProject: () => void;
   onBrowseProjects: () => void;
   onOpenProject: (project: ProjectRead) => void;
+}
+
+function getReadinessMeta(score: number) {
+  if (score >= 80) {
+    return {
+      label: "Ready to quote",
+      chipClass: "bg-ok-bg text-ok",
+      barColor: "var(--ok)",
+      Icon: CircleCheck,
+    };
+  }
+  if (score >= 40) {
+    return {
+      label: "Needs answers",
+      chipClass: "bg-warn-bg text-warn",
+      barColor: "var(--warn)",
+      Icon: CircleHelp,
+    };
+  }
+  return {
+    label: "Mostly missing",
+    chipClass: "bg-miss-bg text-miss",
+    barColor: "var(--miss)",
+    Icon: CircleDashed,
+  };
 }
 
 export function DashboardView({
@@ -66,64 +83,48 @@ export function DashboardView({
         )
       : 0;
 
-  const recentProjects = projects.slice(0, 5);
-
-  const metrics = [
-    {
-      label: "Total Projects",
-      value: loading ? "—" : String(totalProjects),
-      helper: "Saved in workspace",
-      icon: FolderKanban,
-      accent: "text-primary bg-accent",
-    },
-    {
-      label: "Draft Projects",
-      value: loading ? "—" : String(draftCount),
-      helper: "In-progress intake briefs",
-      icon: FileEdit,
-      accent: "text-warn bg-warn-bg",
-    },
-    {
-      label: "Completed Intakes",
-      value: loading ? "—" : String(completedCount),
-      helper: "Ready for next stages",
-      icon: CheckCircle2,
-      accent: "text-ok bg-ok-bg",
-    },
-    {
-      label: "Avg. Completeness",
-      value: loading ? "—" : `${averageCompleteness}%`,
-      helper:
-        projects.length > 0
-          ? `Across ${projects.length} loaded brief${projects.length === 1 ? "" : "s"}`
-          : "No briefs yet",
-      icon: Gauge,
-      accent: "text-primary bg-accent",
-    },
-  ];
+  const recentProjects = projects.slice(0, 6);
+  const isOnline = health?.status === "ok" && !healthLoading;
 
   return (
-    <div className="v2-rise space-y-6">
-      {/* V0-style Page Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <h2 className="text-[26px] leading-tight font-bold tracking-tight text-foreground">
-            Dashboard
-          </h2>
-          <p className="text-[13px] text-muted-foreground">
-            Overview of your project briefs, intake readiness, and backend health.
-          </p>
+    <div className="space-y-8">
+      {/* V0 Editorial Hero Banner (night #0c1229 surface) */}
+      <section className="v2-stagger relative overflow-hidden rounded-[20px] bg-night px-6 py-7 text-white shadow-[0_24px_60px_-24px_rgb(12_18_41/0.45)] sm:px-8 sm:py-8">
+        <div className="relative flex flex-col justify-between gap-6 md:flex-row md:items-end">
+          <div className="max-w-xl space-y-2.5">
+            <span className="text-[11px] font-semibold tracking-[0.09em] text-[#9eb2ff] uppercase">
+              BriefReady Workspace
+            </span>
+            <h2 className="text-[clamp(26px,3.6vw,34px)] leading-[1.12] font-bold tracking-[-0.028em] text-white">
+              Know what they asked before you quote.
+            </h2>
+            <p className="text-[15px] leading-relaxed text-white/70">
+              Capture raw project ideas, extract PDF and DOCX briefs, and review
+              structured Gemini insights in one calm workspace.
+            </p>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+            <Button
+              type="button"
+              onClick={onCreateProject}
+              className="h-10 bg-primary px-4 text-white hover:bg-[var(--primary-hover)]"
+            >
+              <Plus className="h-4 w-4" />
+              New brief
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={onBrowseProjects}
+              className="h-10 border border-white/15 bg-white/5 px-4 text-white hover:bg-white/12 hover:text-white"
+            >
+              My briefs
+              <ArrowRight className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="secondary" onClick={onBrowseProjects}>
-            My briefs
-          </Button>
-          <Button type="button" onClick={onCreateProject}>
-            <Plus className="h-4 w-4" />
-            New brief
-          </Button>
-        </div>
-      </div>
+      </section>
 
       {error && (
         <Alert variant="destructive">
@@ -146,247 +147,213 @@ export function DashboardView({
         </Alert>
       )}
 
-      {/* KPI Metrics */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {metrics.map((metric) => {
-          const Icon = metric.icon;
-          return (
-            <Card key={metric.label} className="v2-card v2-lift rounded-[16px]">
-              <CardContent className="p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground">
-                      {metric.label}
-                    </p>
-                    <p className="mt-2 text-[28px] leading-none font-bold tracking-tight text-foreground tabular-nums">
-                      {metric.value}
-                    </p>
-                    <p className="mt-1.5 text-xs text-muted-foreground">
-                      {metric.helper}
-                    </p>
-                  </div>
-                  <div
-                    className={`grid h-10 w-10 shrink-0 place-items-center rounded-[12px] ${metric.accent}`}
-                  >
-                    <Icon className="h-5 w-5" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
+      {/* V0 .changes style summary strip */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {[
+          {
+            label: "Total briefs",
+            value: loading ? "—" : String(totalProjects),
+            note: "Saved in your workspace database",
+            Icon: FolderKanban,
+          },
+          {
+            label: "Draft intakes",
+            value: loading ? "—" : String(draftCount),
+            note: `${completedCount} marked intake complete`,
+            Icon: FileEdit,
+          },
+          {
+            label: "Average readiness",
+            value: loading ? "—" : `${averageCompleteness}%`,
+            note:
+              projects.length > 0
+                ? `Across ${projects.length} active brief${projects.length === 1 ? "" : "s"}`
+                : "Create a brief to begin scoring",
+            Icon: Gauge,
+          },
+        ].map(({ label, value, note, Icon }, idx) => (
+          <div
+            key={label}
+            style={{ "--i": idx + 1 } as CSSProperties}
+            className="v2-stagger v2-card v2-lift flex flex-col gap-2 rounded-[14px] border border-border bg-card p-5"
+          >
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
+                <Icon className="h-4 w-4 text-primary" />
+                {label}
+              </span>
+              <span className="text-[24px] leading-none font-bold tracking-tight text-foreground tabular-nums">
+                {value}
+              </span>
+            </div>
+            <span className="text-[13px] text-muted-foreground">{note}</span>
+          </div>
+        ))}
       </div>
 
-      {/* Main grid: Recent Projects + Backend Status */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <Card className="v2-card rounded-[16px] lg:col-span-2">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-            <div>
-              <CardTitle className="text-foreground">Recent briefs</CardTitle>
-              <CardDescription>
-                Most recently updated project briefs stored in the database
-              </CardDescription>
+      {/* Recent briefs in V0 .bgrid card layout */}
+      <section className="space-y-4">
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <h3 className="text-[20px] font-bold tracking-tight text-foreground">
+              Recent briefs
+            </h3>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">
+              Jump back into a saved brief to review readiness or run AI analysis.
+            </p>
+          </div>
+          {projects.length > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={onBrowseProjects}
+            >
+              View all
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          )}
+        </div>
+
+        {loading ? (
+          <div
+            className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-4"
+            aria-label="Loading recent projects"
+          >
+            {[0, 1, 2].map((skeleton) => (
+              <div
+                key={skeleton}
+                className="h-40 animate-pulse rounded-[16px] border border-border bg-card p-5"
+              />
+            ))}
+          </div>
+        ) : recentProjects.length === 0 ? (
+          <div className="v2-card flex flex-col items-center justify-center rounded-[20px] border border-dashed border-border bg-card px-6 py-12 text-center">
+            <div className="grid h-14 w-14 place-items-center rounded-[16px] bg-accent text-primary">
+              <FolderKanban className="h-6 w-6" />
             </div>
-            {projects.length > 0 && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={onBrowseProjects}
-              >
-                View all
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
-            )}
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="space-y-3" aria-label="Loading recent projects">
-                {[0, 1, 2].map((skeleton) => (
-                  <div
-                    key={skeleton}
-                    className="h-20 animate-pulse rounded-xl border border-border bg-secondary/60"
-                  />
-                ))}
-              </div>
-            ) : recentProjects.length === 0 ? (
-              <div className="rounded-[16px] border border-dashed border-border bg-background/60 p-8 text-center">
-                <FolderKanban className="mx-auto h-9 w-9 text-muted-foreground" />
-                <h3 className="mt-3 text-sm font-semibold text-foreground">
-                  No briefs created yet
-                </h3>
-                <p className="mx-auto mt-1 max-w-sm text-sm text-muted-foreground">
-                  Start by entering a raw project idea, goals, and budget
-                  boundaries to create your first saved intake record.
-                </p>
-                <Button
-                  type="button"
-                  onClick={onCreateProject}
-                  className="mt-4"
+            <h4 className="mt-4 text-base font-semibold text-foreground">
+              No briefs saved yet
+            </h4>
+            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+              Start by capturing a client idea, constraints, and budget bounds to
+              create your first structured brief.
+            </p>
+            <Button type="button" onClick={onCreateProject} className="mt-5">
+              <Plus className="h-4 w-4" />
+              Create first brief
+            </Button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-4">
+            {recentProjects.map((project, idx) => {
+              const meta = getReadinessMeta(project.intake_completeness);
+              const StatusIcon = meta.Icon;
+              const stageInfo = STAGE_META[project.current_stage];
+              return (
+                <article
+                  key={project.id}
+                  style={{ "--i": idx + 2 } as CSSProperties}
+                  className="v2-stagger v2-card v2-lift relative flex flex-col justify-between gap-4 rounded-[16px] border border-border bg-card p-[18px]"
                 >
-                  <Plus className="h-4 w-4" />
-                  Create first brief
-                </Button>
-              </div>
-            ) : (
-              <div className="divide-y divide-border overflow-hidden rounded-xl border border-border">
-                {recentProjects.map((project) => {
-                  const statusInfo = STATUS_META[project.status];
-                  return (
+                  <div className="min-w-0">
                     <button
-                      key={project.id}
                       type="button"
                       onClick={() => onOpenProject(project)}
-                      className="flex w-full flex-col gap-3 bg-card p-4 text-left transition-colors hover:bg-background/80 sm:flex-row sm:items-center sm:justify-between cursor-pointer"
+                      className="text-left text-[15px] font-semibold tracking-tight text-foreground after:absolute after:inset-0 after:rounded-[16px] focus-visible:outline-0 cursor-pointer"
                     >
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate font-semibold text-foreground">
-                            {project.title}
-                          </span>
-                          <Badge variant={statusInfo.variant}>
-                            {statusInfo.label}
-                          </Badge>
-                          {project.category_hint && (
-                            <Badge variant="outline">
-                              {getCategoryLabel(project.category_hint)}
-                            </Badge>
-                          )}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                          <span>
-                            {project.client_name || "No client specified"}
-                          </span>
-                          <span>
-                            Budget:{" "}
-                            {formatCurrencyRange(
-                              project.budget_min,
-                              project.budget_max,
-                              project.currency,
-                            )}
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="h-3 w-3" />
-                            {formatRelativeDate(project.updated_at)}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-3 sm:w-44">
-                        <div className="flex-1 space-y-1">
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="text-muted-foreground">
-                              Readiness
-                            </span>
-                            <span className="font-semibold text-foreground tabular-nums">
-                              {project.intake_completeness}%
-                            </span>
-                          </div>
-                          <Progress value={project.intake_completeness} />
-                        </div>
-                        <ArrowRight className="h-4 w-4 text-muted-foreground" />
-                      </div>
+                      <span className="line-clamp-1">{project.title}</span>
                     </button>
-                  );
-                })}
-              </div>
+                    <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+                      {getCategoryLabel(project.category_hint)} ·{" "}
+                      {stageInfo?.label ?? project.current_stage}
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-baseline gap-1">
+                      <b className="text-[28px] leading-none font-bold tracking-tight text-foreground tabular-nums">
+                        {project.intake_completeness}
+                      </b>
+                      <span className="text-[13px] text-muted-foreground">
+                        / 100 readiness
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
+                      <i
+                        className="v2-grow block h-full rounded-full"
+                        style={{
+                          width: `${project.intake_completeness}%`,
+                          background: meta.barColor,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span
+                      className={cn(
+                        "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold whitespace-nowrap",
+                        meta.chipClass,
+                      )}
+                    >
+                      <StatusIcon className="h-3.5 w-3.5 stroke-[2.2]" />
+                      {meta.label}
+                    </span>
+                    <span>{formatRelativeDate(project.updated_at)}</span>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Compact system health strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-3">
+          <span
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold",
+              healthLoading
+                ? "bg-secondary text-muted-foreground"
+                : isOnline
+                  ? "bg-ok-bg text-ok"
+                  : "bg-miss-bg text-miss",
             )}
-          </CardContent>
-        </Card>
-
-        {/* Backend Connection Status */}
-        <Card className="v2-card rounded-[16px]">
-          <CardHeader className="pb-4">
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2 text-foreground">
-                <Activity className="h-4 w-4 text-primary" />
-                Backend Status
-              </CardTitle>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={onRefreshHealth}
-                disabled={healthLoading}
-                aria-label="Check backend status"
-              >
-                <RefreshCw
-                  className={`h-4 w-4 ${healthLoading ? "animate-spin" : ""}`}
-                />
-              </Button>
-            </div>
-            <CardDescription>
-              Live API and database health verification
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-3 rounded-xl border border-border bg-background/80 p-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">
-                  API Status
-                </span>
-                <Badge
-                  variant={
-                    healthLoading
-                      ? "secondary"
-                      : health?.status === "ok"
-                        ? "success"
-                        : "destructive"
-                  }
-                >
-                  {healthLoading
-                    ? "Checking..."
-                    : health?.status === "ok"
-                      ? "Operational"
-                      : "Disconnected"}
-                </Badge>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">
-                  Database
-                </span>
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
-                  <Database className="h-3.5 w-3.5 text-muted-foreground" />
-                  {health
-                    ? `${health.database} (${health.database_dialect})`
-                    : "Unavailable"}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">
-                  Environment
-                </span>
-                <span className="text-xs font-medium text-foreground capitalize">
-                  {health?.environment || "—"}
-                </span>
-              </div>
-
-              {health?.timestamp && (
-                <div className="border-t border-border pt-2 text-[11px] text-muted-foreground">
-                  Last checked: {formatRelativeDate(health.timestamp)}
-                </div>
-              )}
-            </div>
-
-            {healthError && (
-              <Alert variant="destructive">
-                <AlertDescription>{healthError}</AlertDescription>
-              </Alert>
+          >
+            {isOnline && (
+              <span className="v2-pulse h-1.5 w-1.5 rounded-full bg-current" />
             )}
-
-            <div className="space-y-1 rounded-xl bg-accent/60 p-3.5 text-xs text-foreground">
-              <div className="font-semibold text-accent-foreground">
-                Live FastAPI + Gemini
-              </div>
-              <p className="leading-relaxed text-muted-foreground">
-                Project creation, structured intake capture, PDF/DOCX extraction,
-                and Gemini requirement analysis are connected live.
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+            {healthLoading
+              ? "Checking API…"
+              : isOnline
+                ? "Backend online"
+                : "Backend offline"}
+          </span>
+          {health && !healthError ? (
+            <span className="inline-flex items-center gap-1.5 text-foreground">
+              <Database className="h-3.5 w-3.5 text-muted-foreground" />
+              {health.database} ({health.database_dialect}) ·{" "}
+              <span className="capitalize">{health.environment}</span>
+            </span>
+          ) : (
+            <span className="text-miss">
+              {healthError || "Unable to connect to FastAPI backend"}
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onRefreshHealth}
+          disabled={healthLoading}
+          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground disabled:opacity-50 cursor-pointer"
+        >
+          <RefreshCw
+            className={cn("h-3.5 w-3.5", healthLoading && "animate-spin")}
+          />
+          Refresh status
+        </button>
       </div>
     </div>
   );

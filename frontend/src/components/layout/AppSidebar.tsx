@@ -241,8 +241,8 @@ export function AppSidebar({
         )}
       </nav>
 
-      {/* Footer backend status */}
-      <div className="shrink-0 border-t border-border p-3">
+        {/* Footer backend status (matching v0 .sb-foot) */}
+      <div className="mt-auto shrink-0 border-t border-border px-3 py-2.5">
         {isRail ? (
           <button
             type="button"
@@ -252,8 +252,8 @@ export function AppSidebar({
               healthLoading
                 ? "Checking API..."
                 : health?.status === "ok"
-                  ? `Backend Online (${health.database_dialect})`
-                  : "Backend Offline"
+                  ? `API Online (${health.database_dialect})`
+                  : "API Offline"
             }
             aria-label="Refresh backend connection status"
             className="mx-auto flex h-9 w-9 items-center justify-center rounded-[10px] hover:bg-background cursor-pointer"
@@ -270,51 +270,38 @@ export function AppSidebar({
             />
           </button>
         ) : (
-          <div className="rounded-xl border border-border bg-background/80 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span
-                  className={cn(
-                    "h-2 w-2 rounded-full",
-                    healthLoading
-                      ? "bg-warn"
-                      : health?.status === "ok" &&
-                          health.database === "connected"
-                        ? "bg-ok v2-pulse"
-                        : "bg-miss",
-                  )}
-                />
-                <span className="text-xs font-semibold text-foreground">
-                  {healthLoading
-                    ? "Checking API..."
-                    : health?.status === "ok"
-                      ? "Backend Online"
-                      : "Backend Offline"}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={onRefreshHealth}
-                disabled={healthLoading}
-                aria-label="Refresh backend connection status"
-                className="rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50 cursor-pointer"
-              >
-                <RefreshCw
-                  className={cn("h-3.5 w-3.5", healthLoading && "animate-spin")}
-                />
-              </button>
+          <div className="flex items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-xs text-muted-foreground">
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                className={cn(
+                  "h-2 w-2 shrink-0 rounded-full",
+                  healthLoading
+                    ? "bg-warn"
+                    : health?.status === "ok" && health.database === "connected"
+                      ? "bg-ok v2-pulse"
+                      : "bg-miss",
+                )}
+              />
+              <span className="truncate font-medium text-foreground">
+                {healthLoading
+                  ? "Checking API…"
+                  : health?.status === "ok"
+                    ? `API online · ${health.database_dialect}`
+                    : "API offline"}
+              </span>
             </div>
-            <div className="mt-1 text-[11px] text-muted-foreground">
-              {health && !healthError ? (
-                <span>
-                  DB: {health.database} ({health.database_dialect})
-                </span>
-              ) : (
-                <span className="text-miss">
-                  {healthError || "Unable to connect to FastAPI server"}
-                </span>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={onRefreshHealth}
+              disabled={healthLoading}
+              aria-label="Refresh backend connection status"
+              title={healthError || "Refresh API status"}
+              className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw
+                className={cn("h-3.5 w-3.5", healthLoading && "animate-spin")}
+              />
+            </button>
           </div>
         )}
       </div>

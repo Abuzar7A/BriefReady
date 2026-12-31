@@ -343,7 +343,7 @@ export function ProjectsListView({
                   </div>
                   <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
                     <i
-                      className="block h-full rounded-full transition-all duration-500"
+                      className="v2-grow block h-full rounded-full"
                       style={{
                         width: `${project.intake_completeness}%`,
                         background: meta.barColor,
