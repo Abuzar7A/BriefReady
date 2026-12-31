@@ -8,6 +8,7 @@ import {
   updateProject,
 } from "@/api/projects";
 import { AppSidebar, type AppView } from "@/components/layout/AppSidebar";
+import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { TopBar } from "@/components/layout/TopBar";
 import { DocumentUploadCard } from "@/components/documents/DocumentUploadCard";
 import { DashboardView } from "@/components/projects/DashboardView";
@@ -105,6 +106,18 @@ export default function App() {
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setGlobalNotice(null);
+        navigate("projects");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [navigate]);
 
   const loadHealth = useCallback(async () => {
     setHealthLoading(true);
@@ -262,7 +275,7 @@ export default function App() {
           healthLoading={healthLoading}
         />
 
-        <main className="mx-auto w-full max-w-[1080px] flex-1 px-4 py-6 sm:px-8 sm:py-7">
+        <main className="mx-auto w-full max-w-[1080px] flex-1 px-4 pt-6 pb-24 sm:px-8 sm:py-7">
           {globalNotice && (
             <div className="mb-6">
               <Alert variant="success">
@@ -333,7 +346,19 @@ export default function App() {
             />
           )}
 
-          {route.view === "documents" && <DocumentUploadCard />}
+          {route.view === "documents" && (
+            <div className="v2-rise space-y-6">
+              <div className="space-y-1">
+                <h2 className="text-[26px] leading-tight font-bold tracking-tight text-foreground">
+                  Documents &amp; AI Analysis
+                </h2>
+                <p className="text-[13px] text-muted-foreground">
+                  Upload a PDF or DOCX specification (up to 10 MB) to extract text and run structured Gemini analysis.
+                </p>
+              </div>
+              <DocumentUploadCard />
+            </div>
+          )}
 
           {route.view === "details" && (
             <ProjectDetailsView
@@ -366,6 +391,12 @@ export default function App() {
             />
           )}
         </main>
+
+        <MobileTabBar
+          activeView={route.view}
+          onNavigate={handleNavigateTab}
+          onOpenMenu={() => setMobileMenuOpen(true)}
+        />
       </div>
     </div>
   );

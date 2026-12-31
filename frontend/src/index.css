@@ -183,6 +183,16 @@
   animation: v2-pulse 2s infinite;
 }
 
+.v2-grow {
+  transform-origin: left;
+  animation: v2-grow 0.85s var(--ease-v2) both;
+}
+
+.v2-stagger {
+  animation: v2-rise 0.45s var(--ease-v2) both;
+  animation-delay: calc(var(--i, 0) * 50ms);
+}
+
 .v2-ring {
   --p: 0;
   --c: var(--warn);
@@ -286,6 +296,12 @@
   }
   100% {
     box-shadow: 0 0 0 0 rgb(31 117 72 / 0);
+  }
+}
+
+@keyframes v2-grow {
+  from {
+    transform: scaleX(0);
   }
 }
 

@@ -2,7 +2,6 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Check, CheckCircle2, Circle, Loader2, Save } from "lucide-react";
 import { ApiError } from "@/api/client";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -36,6 +35,7 @@ import {
   CURRENCY_OPTIONS,
 } from "@/components/projects/projectMeta";
 import { StringListEditor } from "@/components/projects/StringListEditor";
+import { ReadinessRing } from "@/components/projects/ReadinessRing";
 
 interface ProjectFormBaseProps {
   onCancel?: () => void;
@@ -324,41 +324,56 @@ export function ProjectForm(props: ProjectFormProps) {
   const isBusy = submittingMode !== null;
 
   return (
-    <form
-      onSubmit={(event) =>
-        void handleSubmit(
-          props.mode === "create" ? "complete" : "update",
-          event,
-        )
-      }
-      className="grid grid-cols-1 gap-6 lg:grid-cols-3"
-      noValidate
-    >
-      {/* Left 2 columns: Form sections */}
-      <div className="space-y-6 lg:col-span-2">
-        {formError && (
-          <Alert variant="destructive">
-            <AlertTitle>Could not save project</AlertTitle>
-            <AlertDescription>{formError}</AlertDescription>
-          </Alert>
-        )}
+    <div className="v2-rise space-y-6">
+      {/* V0-style Page Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <h2 className="text-[26px] leading-tight font-bold tracking-tight text-foreground">
+            {props.mode === "create" ? "New brief" : "Edit brief"}
+          </h2>
+          <p className="text-[13px] text-muted-foreground">
+            {props.mode === "create"
+              ? "Capture the client idea, goals, constraints, and budget bounds."
+              : "Refine intake details and update readiness before quoting."}
+          </p>
+        </div>
+      </div>
 
-        {successMessage && (
-          <Alert variant="success">
-            <AlertTitle>Saved</AlertTitle>
-            <AlertDescription>{successMessage}</AlertDescription>
-          </Alert>
-        )}
+      <form
+        onSubmit={(event) =>
+          void handleSubmit(
+            props.mode === "create" ? "complete" : "update",
+            event,
+          )
+        }
+        className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_300px]"
+        noValidate
+      >
+        {/* Left column: Form sections */}
+        <div className="min-w-0 space-y-5">
+          {formError && (
+            <Alert variant="destructive" className="v2-rise">
+              <AlertTitle>Could not save project</AlertTitle>
+              <AlertDescription>{formError}</AlertDescription>
+            </Alert>
+          )}
 
-        {/* Section 1: Core Idea */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Core Project Idea</CardTitle>
-            <CardDescription>
-              Describe the software product, client stakeholder, and initial
-              vision.
-            </CardDescription>
-          </CardHeader>
+          {successMessage && (
+            <Alert variant="success" className="v2-rise">
+              <AlertTitle>Saved</AlertTitle>
+              <AlertDescription>{successMessage}</AlertDescription>
+            </Alert>
+          )}
+
+          {/* Section 1: Core Idea */}
+          <Card className="v2-card rounded-[16px]">
+            <CardHeader>
+              <CardTitle className="text-foreground">Core Project Idea</CardTitle>
+              <CardDescription>
+                Describe the software product, client stakeholder, and initial
+                vision.
+              </CardDescription>
+            </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2 sm:col-span-2">
@@ -464,7 +479,7 @@ export function ProjectForm(props: ProjectFormProps) {
         </Card>
 
         {/* Section 2: Problem & Users */}
-        <Card>
+        <Card className="v2-card rounded-[16px]">
           <CardHeader>
             <CardTitle>Problem Framing & Audience</CardTitle>
             <CardDescription>
@@ -515,7 +530,7 @@ export function ProjectForm(props: ProjectFormProps) {
         </Card>
 
         {/* Section 3: Objectives & Constraints */}
-        <Card>
+        <Card className="v2-card rounded-[16px]">
           <CardHeader>
             <CardTitle>Objectives & Constraints</CardTitle>
             <CardDescription>
@@ -547,7 +562,7 @@ export function ProjectForm(props: ProjectFormProps) {
         </Card>
 
         {/* Section 4: Budget & Timeline */}
-        <Card>
+        <Card className="v2-card rounded-[16px]">
           <CardHeader>
             <CardTitle>Budget & Expected Timeline</CardTitle>
             <CardDescription>
@@ -671,25 +686,23 @@ export function ProjectForm(props: ProjectFormProps) {
 
       {/* Right column: Intake Completeness & Actions */}
       <div className="space-y-6">
-        <Card className="lg:sticky lg:top-24">
+        <Card className="v2-card rounded-[16px] xl:sticky xl:top-20">
           <CardHeader>
-            <div className="flex items-center justify-between gap-2">
-              <CardTitle>Intake Completeness</CardTitle>
-              <Badge
-                variant={
-                  breakdown.score >= 80
-                    ? "success"
+            <div className="flex items-center gap-3.5">
+              <ReadinessRing value={breakdown.score} size="sm" />
+              <div className="min-w-0">
+                <CardTitle className="text-foreground">
+                  {breakdown.score >= 80
+                    ? "Ready to quote"
                     : breakdown.score >= 40
-                      ? "accent"
-                      : "warning"
-                }
-              >
-                {breakdown.score}%
-              </Badge>
+                      ? "Needs details"
+                      : "Just getting started"}
+                </CardTitle>
+                <CardDescription>
+                  Live intake completeness ({breakdown.score}%)
+                </CardDescription>
+              </div>
             </div>
-            <CardDescription>
-              Deterministic readiness score based on provided context
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5">
             <Progress
@@ -703,21 +716,21 @@ export function ProjectForm(props: ProjectFormProps) {
                   key={item.key}
                   className="flex items-center justify-between gap-2 text-xs"
                 >
-                  <span className="flex items-center gap-2 text-slate-700">
+                  <span className="flex items-center gap-2">
                     {item.completed ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-ok" />
                     ) : (
-                      <Circle className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+                      <Circle className="h-3.5 w-3.5 shrink-0 text-border" />
                     )}
                     <span
                       className={
-                        item.completed ? "text-slate-900" : "text-slate-500"
+                        item.completed ? "font-medium text-foreground" : "text-muted-foreground"
                       }
                     >
                       {item.label}
                     </span>
                   </span>
-                  <span className="shrink-0 font-medium text-slate-500 tabular-nums">
+                  <span className="shrink-0 font-medium text-muted-foreground tabular-nums">
                     {item.points}/{item.maxPoints}
                   </span>
                 </li>
@@ -743,7 +756,7 @@ export function ProjectForm(props: ProjectFormProps) {
                   </Button>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     className="w-full"
                     disabled={isBusy}
                     onClick={() => void handleSubmit("draft")}
@@ -791,5 +804,6 @@ export function ProjectForm(props: ProjectFormProps) {
         </Card>
       </div>
     </form>
+    </div>
   );
 }
