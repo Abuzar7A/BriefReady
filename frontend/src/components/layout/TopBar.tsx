@@ -1,105 +1,117 @@
-import { Menu, Plus } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { ChevronRight, Menu, PanelLeft, Search } from "lucide-react";
+import { cn } from "@/lib/utils";
 import type { HealthResponse } from "@/types/project";
 import type { AppView } from "@/components/layout/AppSidebar";
 
 interface TopBarProps {
   activeView: AppView;
   selectedProjectTitle?: string;
+  sidebarCollapsed: boolean;
+  onToggleSidebar: () => void;
   onOpenMobileMenu: () => void;
-  onCreateProject: () => void;
+  onSearchClick: () => void;
   health: HealthResponse | null;
   healthLoading: boolean;
 }
 
-const VIEW_HEADINGS: Record<AppView, { title: string; subtitle: string }> = {
-  dashboard: {
-    title: "Dashboard",
-    subtitle: "Overview of your project intake pipeline and workspace health",
-  },
-  projects: {
-    title: "Projects",
-    subtitle: "Search, filter, and manage saved software project briefs",
-  },
-  create: {
-    title: "Create Project",
-    subtitle: "Capture initial ideas, goals, constraints, and budget bounds",
-  },
-  documents: {
-    title: "Document Ingestion",
-    subtitle: "Upload PDF or DOCX specifications to extract readable text",
-  },
-  details: {
-    title: "Project Details",
-    subtitle: "Review, refine, or manage saved intake specifications",
-  },
+const VIEW_CRUMBS: Record<AppView, string> = {
+  dashboard: "Dashboard",
+  projects: "My briefs",
+  create: "New brief",
+  documents: "Documents",
+  details: "Project details",
 };
 
 export function TopBar({
   activeView,
   selectedProjectTitle,
+  sidebarCollapsed,
+  onToggleSidebar,
   onOpenMobileMenu,
-  onCreateProject,
+  onSearchClick,
   health,
   healthLoading,
 }: TopBarProps) {
-  const heading = VIEW_HEADINGS[activeView];
+  const currentLabel =
+    activeView === "details" && selectedProjectTitle
+      ? selectedProjectTitle
+      : VIEW_CRUMBS[activeView];
+
+  const isOnline = health?.status === "ok" && !healthLoading;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-white/95 backdrop-blur-xs">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
-        <div className="flex min-w-0 items-center gap-3">
-          <button
-            type="button"
-            onClick={onOpenMobileMenu}
-            aria-label="Open navigation menu"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-white text-slate-700 hover:bg-slate-50 lg:hidden"
-          >
-            <Menu className="h-4.5 w-4.5" />
-          </button>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="truncate text-lg font-semibold tracking-tight text-slate-900">
-                {activeView === "details" && selectedProjectTitle
-                  ? selectedProjectTitle
-                  : heading.title}
-              </h1>
-              <Badge variant="accent" className="hidden sm:inline-flex">
-                Phase 2 · Ingestion
-              </Badge>
-            </div>
-            <p className="truncate text-xs text-muted-foreground sm:text-sm">
-              {heading.subtitle}
-            </p>
-          </div>
-        </div>
+    <header className="sticky top-0 z-30 flex h-[60px] shrink-0 items-center gap-3 border-b border-border bg-background/90 px-3.5 backdrop-blur-md sm:px-5">
+      {/* Mobile drawer button */}
+      <button
+        type="button"
+        onClick={onOpenMobileMenu}
+        aria-label="Open navigation menu"
+        className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground lg:hidden"
+      >
+        <Menu className="h-5 w-5" />
+      </button>
 
-        <div className="flex shrink-0 items-center gap-2.5">
-          <Badge
-            variant={
-              healthLoading
-                ? "secondary"
-                : health?.status === "ok"
-                  ? "success"
-                  : "destructive"
-            }
-            className="hidden md:inline-flex"
-          >
+      {/* Desktop collapse button */}
+      <button
+        type="button"
+        onClick={onToggleSidebar}
+        aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+        aria-expanded={!sidebarCollapsed}
+        className="hidden h-9 w-9 shrink-0 place-items-center rounded-[10px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground lg:grid cursor-pointer"
+      >
+        <PanelLeft className="h-5 w-5" />
+      </button>
+
+      {/* Breadcrumbs (matching v0 .crumbs) */}
+      <nav
+        aria-label="Breadcrumb"
+        className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px] text-muted-foreground"
+      >
+        <span className="hidden whitespace-nowrap sm:inline">BriefReady</span>
+        <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 sm:inline" />
+        <h1 className="truncate font-semibold text-foreground">
+          {currentLabel}
+        </h1>
+      </nav>
+
+      {/* Right actions */}
+      <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          onClick={onSearchClick}
+          className="hidden h-9 w-[220px] items-center gap-2 rounded-[10px] bg-card px-3 text-[13px] text-muted-foreground shadow-[var(--shadow-key)] transition-shadow hover:shadow-[var(--shadow-card)] md:flex cursor-pointer"
+        >
+          <Search className="h-4 w-4 shrink-0" />
+          <span>Search briefs</span>
+          <kbd className="ml-auto rounded-[5px] bg-background px-1.5 py-0.5 text-[11px] font-semibold text-muted-foreground shadow-[inset_0_-1px_0_var(--border)]">
+            ⌘K
+          </kbd>
+        </button>
+
+        <span
+          className={cn(
+            "inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold whitespace-nowrap",
+            healthLoading
+              ? "bg-secondary text-muted-foreground"
+              : isOnline
+                ? "bg-ok-bg text-ok"
+                : "bg-miss-bg text-miss",
+          )}
+        >
+          {isOnline && (
+            <span className="v2-pulse h-1.5 w-1.5 rounded-full bg-current" />
+          )}
+          <span className="hidden sm:inline">
             {healthLoading
               ? "Checking API"
-              : health?.status === "ok"
-                ? `API Connected (${health.database_dialect})`
-                : "API Disconnected"}
-          </Badge>
-
-          {activeView !== "create" && (
-            <Button type="button" onClick={onCreateProject} size="sm">
-              <Plus className="h-4 w-4" />
-              New Project
-            </Button>
-          )}
-        </div>
+              : isOnline
+                ? "API online"
+                : "API offline"}
+          </span>
+          <span className="sm:hidden">
+            {healthLoading ? "…" : isOnline ? "Online" : "Offline"}
+          </span>
+        </span>
       </div>
     </header>
   );

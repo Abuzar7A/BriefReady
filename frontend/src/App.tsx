@@ -69,6 +69,7 @@ export default function App() {
     parseHashRoute(window.location.hash),
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthLoading, setHealthLoading] = useState(true);
@@ -225,6 +226,7 @@ export default function App() {
       <AppSidebar
         activeView={route.view}
         onNavigate={handleNavigateTab}
+        onOpenProject={handleOpenProject}
         onOpenSelectedProject={() => {
           if (selectedProject) {
             setGlobalNotice(null);
@@ -232,11 +234,13 @@ export default function App() {
           }
         }}
         selectedProject={selectedProject}
+        recentProjects={projects.slice(0, 3)}
         totalProjects={totalProjects}
         health={health}
         healthLoading={healthLoading}
         healthError={healthError}
         onRefreshHealth={() => void loadHealth()}
+        collapsed={sidebarCollapsed}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
@@ -247,16 +251,18 @@ export default function App() {
           selectedProjectTitle={
             route.view === "details" ? selectedProject?.title : undefined
           }
+          sidebarCollapsed={sidebarCollapsed}
+          onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
-          onCreateProject={() => {
+          onSearchClick={() => {
             setGlobalNotice(null);
-            navigate("create");
+            navigate("projects");
           }}
           health={health}
           healthLoading={healthLoading}
         />
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-[1080px] flex-1 px-4 py-6 sm:px-8 sm:py-7">
           {globalNotice && (
             <div className="mb-6">
               <Alert variant="success">

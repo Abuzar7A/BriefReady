@@ -1,13 +1,13 @@
 import {
-  FileText,
   FileUp,
   FolderKanban,
   LayoutDashboard,
-  PlusCircle,
+  Plus,
   RefreshCw,
   Sparkles,
   X,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { HealthResponse, ProjectRead } from "@/types/project";
 
@@ -21,27 +21,38 @@ export type AppView =
 interface AppSidebarProps {
   activeView: AppView;
   onNavigate: (view: Exclude<AppView, "details">) => void;
+  onOpenProject: (project: ProjectRead) => void;
   onOpenSelectedProject: () => void;
   selectedProject: ProjectRead | null;
+  recentProjects: ProjectRead[];
   totalProjects: number;
   health: HealthResponse | null;
   healthLoading: boolean;
   healthError: string | null;
   onRefreshHealth: () => void;
+  collapsed: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+}
+
+function getCompletenessDot(score: number): string {
+  if (score >= 80) return "bg-ok";
+  if (score >= 40) return "bg-warn";
+  return "bg-miss";
 }
 
 export function AppSidebar({
   activeView,
   onNavigate,
-  onOpenSelectedProject,
+  onOpenProject,
   selectedProject,
+  recentProjects,
   totalProjects,
   health,
   healthLoading,
   healthError,
   onRefreshHealth,
+  collapsed,
   mobileOpen,
   onCloseMobile,
 }: AppSidebarProps) {
@@ -58,18 +69,13 @@ export function AppSidebar({
     },
     {
       id: "projects",
-      label: "Projects",
+      label: "My briefs",
       icon: FolderKanban,
       badge: String(totalProjects),
     },
     {
-      id: "create",
-      label: "Create Project",
-      icon: PlusCircle,
-    },
-    {
       id: "documents",
-      label: "Document Ingestion",
+      label: "Documents",
       icon: FileUp,
     },
   ];
@@ -79,192 +85,264 @@ export function AppSidebar({
     onCloseMobile();
   };
 
-  const sidebarContent = (
-    <div className="flex h-full flex-col bg-slate-950 text-slate-100">
+  const renderContent = (isRail: boolean) => (
+    <div className="flex h-full flex-col overflow-hidden bg-card text-foreground">
       {/* Brand header */}
-      <div className="flex items-center justify-between border-b border-slate-800/80 px-5 py-5">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm">
-            <Sparkles className="h-4.5 w-4.5" />
-          </div>
-          <div>
-            <div className="text-sm font-semibold tracking-tight text-white">
+      <div
+        className={cn(
+          "flex h-[60px] shrink-0 items-center gap-2.5",
+          isRail ? "justify-center px-2" : "px-5",
+        )}
+      >
+        <div className="grid h-7 w-7 shrink-0 place-items-center rounded-[9px] bg-primary text-primary-foreground shadow-[var(--shadow-key-primary)]">
+          <Sparkles className="h-3.5 w-3.5" />
+        </div>
+        {!isRail && (
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[17px] leading-none font-bold tracking-tight text-foreground">
               BriefReady
             </div>
-            <div className="text-[11px] font-medium text-slate-400">
-              Requirement Intelligence
-            </div>
           </div>
-        </div>
-        <button
-          type="button"
-          onClick={onCloseMobile}
-          aria-label="Close navigation menu"
-          className="rounded-md p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden"
-        >
-          <X className="h-4 w-4" />
-        </button>
+        )}
+        {!isRail && (
+          <button
+            type="button"
+            onClick={onCloseMobile}
+            aria-label="Close navigation menu"
+            className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground lg:hidden"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
-      {/* Navigation */}
-      <nav aria-label="Primary navigation" className="flex-1 space-y-6 px-3 py-5">
-        <div>
-          <div className="px-3 pb-2 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-            Workspace
-          </div>
-          <ul className="space-y-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeView === item.id;
-              return (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => handleSelectNav(item.id)}
-                    aria-current={isActive ? "page" : undefined}
+      {/* Primary New brief CTA (matching v0 .sb-new) */}
+      <div className={cn("shrink-0 pb-3", isRail ? "px-3" : "px-3 pt-1")}>
+        <Button
+          type="button"
+          onClick={() => handleSelectNav("create")}
+          title="New project brief"
+          className={cn(
+            "h-10 w-full overflow-hidden",
+            isRail ? "justify-center px-0" : "justify-start px-3.5",
+          )}
+        >
+          <Plus className="h-4 w-4 shrink-0" />
+          {!isRail && <span className="truncate">New brief</span>}
+        </Button>
+      </div>
+
+      {/* Primary Navigation */}
+      <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto px-3">
+        <ul className="space-y-0.5">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeView === item.id;
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => handleSelectNav(item.id)}
+                  title={item.label}
+                  aria-current={isActive ? "page" : undefined}
+                  className={cn(
+                    "flex h-[38px] w-full items-center rounded-[10px] text-sm transition-colors cursor-pointer",
+                    isRail ? "justify-center px-0" : "gap-3 px-3.5",
+                    isActive
+                      ? "bg-accent font-semibold text-accent-foreground"
+                      : "font-medium text-muted-foreground hover:bg-background hover:text-foreground",
+                  )}
+                >
+                  <Icon
                     className={cn(
-                      "flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors cursor-pointer",
-                      isActive
-                        ? "bg-indigo-600/20 text-white ring-1 ring-indigo-500/40"
-                        : "text-slate-300 hover:bg-slate-900 hover:text-white",
+                      "h-[18px] w-[18px] shrink-0",
+                      isActive ? "text-primary" : "text-muted-foreground",
                     )}
-                  >
-                    <span className="flex items-center gap-3">
-                      <Icon
+                  />
+                  {!isRail && (
+                    <>
+                      <span className="min-w-0 flex-1 truncate text-left">
+                        {item.label}
+                      </span>
+                      {item.badge !== undefined && (
+                        <span
+                          className={cn(
+                            "text-xs font-medium tabular-nums",
+                            isActive
+                              ? "text-accent-foreground"
+                              : "text-muted-foreground",
+                          )}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+
+        {/* Recent projects list (matching v0 .nav-label + .dot) */}
+        {recentProjects.length > 0 && (
+          <div className="mt-4">
+            {!isRail && (
+              <div className="px-3.5 pt-2 pb-1.5 text-[11px] font-semibold tracking-[0.07em] text-muted-foreground uppercase">
+                Recent
+              </div>
+            )}
+            <ul className="space-y-0.5">
+              {recentProjects.map((project) => {
+                const isSelected =
+                  activeView === "details" && selectedProject?.id === project.id;
+                return (
+                  <li key={project.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onOpenProject(project);
+                        onCloseMobile();
+                      }}
+                      title={`${project.title} (${project.intake_completeness}%)`}
+                      aria-current={isSelected ? "page" : undefined}
+                      className={cn(
+                        "flex h-[38px] w-full items-center rounded-[10px] text-sm transition-colors cursor-pointer",
+                        isRail ? "justify-center px-0" : "gap-3 px-3.5",
+                        isSelected
+                          ? "bg-accent font-semibold text-accent-foreground"
+                          : "font-medium text-muted-foreground hover:bg-background hover:text-foreground",
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
                         className={cn(
-                          "h-4 w-4",
-                          isActive ? "text-indigo-400" : "text-slate-400",
+                          "h-2 w-2 shrink-0 rounded-full",
+                          isRail ? "" : "mx-[5px]",
+                          getCompletenessDot(project.intake_completeness),
                         )}
                       />
-                      {item.label}
-                    </span>
-                    {item.badge !== undefined && (
-                      <span
-                        className={cn(
-                          "rounded-full px-2 py-0.5 text-xs tabular-nums",
-                          isActive
-                            ? "bg-indigo-500/30 text-indigo-100"
-                            : "bg-slate-800 text-slate-300",
-                        )}
-                      >
-                        {item.badge}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-
-        {selectedProject && (
-          <div>
-            <div className="px-3 pb-2 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">
-              Active Brief
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                onOpenSelectedProject();
-                onCloseMobile();
-              }}
-              aria-current={activeView === "details" ? "page" : undefined}
-              className={cn(
-                "flex w-full items-start gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm transition-colors cursor-pointer",
-                activeView === "details"
-                  ? "bg-indigo-600/20 text-white ring-1 ring-indigo-500/40"
-                  : "text-slate-300 hover:bg-slate-900 hover:text-white",
-              )}
-            >
-              <FileText
-                className={cn(
-                  "mt-0.5 h-4 w-4 shrink-0",
-                  activeView === "details"
-                    ? "text-indigo-400"
-                    : "text-slate-400",
-                )}
-              />
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-medium">
-                  {selectedProject.title}
-                </div>
-                <div className="mt-0.5 text-xs text-slate-400">
-                  {selectedProject.intake_completeness}% intake complete
-                </div>
-              </div>
-            </button>
+                      {!isRail && (
+                        <>
+                          <span className="min-w-0 flex-1 truncate text-left">
+                            {project.title}
+                          </span>
+                          <span className="text-xs font-medium text-muted-foreground tabular-nums">
+                            {project.intake_completeness}
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         )}
       </nav>
 
-      {/* Backend connection status card */}
-      <div className="border-t border-slate-800/80 p-4">
-        <div className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span
-                className={cn(
-                  "h-2 w-2 rounded-full",
-                  healthLoading
-                    ? "bg-amber-400"
-                    : health?.status === "ok" && health.database === "connected"
-                      ? "bg-emerald-400"
-                      : "bg-red-400",
-                )}
-              />
-              <span className="text-xs font-medium text-slate-200">
-                {healthLoading
-                  ? "Checking API..."
-                  : health?.status === "ok"
-                    ? "Backend Online"
-                    : "Backend Offline"}
-              </span>
+      {/* Footer backend status */}
+      <div className="shrink-0 border-t border-border p-3">
+        {isRail ? (
+          <button
+            type="button"
+            onClick={onRefreshHealth}
+            disabled={healthLoading}
+            title={
+              healthLoading
+                ? "Checking API..."
+                : health?.status === "ok"
+                  ? `Backend Online (${health.database_dialect})`
+                  : "Backend Offline"
+            }
+            aria-label="Refresh backend connection status"
+            className="mx-auto flex h-9 w-9 items-center justify-center rounded-[10px] hover:bg-background cursor-pointer"
+          >
+            <span
+              className={cn(
+                "h-2.5 w-2.5 rounded-full",
+                healthLoading
+                  ? "bg-warn"
+                  : health?.status === "ok" && health.database === "connected"
+                    ? "bg-ok v2-pulse"
+                    : "bg-miss",
+              )}
+            />
+          </button>
+        ) : (
+          <div className="rounded-xl border border-border bg-background/80 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span
+                  className={cn(
+                    "h-2 w-2 rounded-full",
+                    healthLoading
+                      ? "bg-warn"
+                      : health?.status === "ok" &&
+                          health.database === "connected"
+                        ? "bg-ok v2-pulse"
+                        : "bg-miss",
+                  )}
+                />
+                <span className="text-xs font-semibold text-foreground">
+                  {healthLoading
+                    ? "Checking API..."
+                    : health?.status === "ok"
+                      ? "Backend Online"
+                      : "Backend Offline"}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={onRefreshHealth}
+                disabled={healthLoading}
+                aria-label="Refresh backend connection status"
+                className="rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw
+                  className={cn("h-3.5 w-3.5", healthLoading && "animate-spin")}
+                />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={onRefreshHealth}
-              disabled={healthLoading}
-              aria-label="Refresh backend connection status"
-              className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white disabled:opacity-50 cursor-pointer"
-            >
-              <RefreshCw
-                className={cn("h-3.5 w-3.5", healthLoading && "animate-spin")}
-              />
-            </button>
+            <div className="mt-1 text-[11px] text-muted-foreground">
+              {health && !healthError ? (
+                <span>
+                  DB: {health.database} ({health.database_dialect})
+                </span>
+              ) : (
+                <span className="text-miss">
+                  {healthError || "Unable to connect to FastAPI server"}
+                </span>
+              )}
+            </div>
           </div>
-          <div className="mt-1.5 text-[11px] text-slate-400">
-            {health && !healthError ? (
-              <span>
-                DB: {health.database} ({health.database_dialect})
-              </span>
-            ) : (
-              <span className="text-red-300">
-                {healthError || "Unable to connect to FastAPI server"}
-              </span>
-            )}
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );
 
   return (
     <>
-      {/* Desktop persistent sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-slate-800 lg:block">
-        <div className="sticky top-0 h-screen">{sidebarContent}</div>
+      {/* Desktop persistent collapsible sidebar */}
+      <aside
+        className={cn(
+          "hidden shrink-0 border-r border-border transition-[width] duration-300 ease-[var(--ease-v2)] lg:block",
+          collapsed ? "w-[72px]" : "w-[248px]",
+        )}
+      >
+        <div className="sticky top-0 h-screen">{renderContent(collapsed)}</div>
       </aside>
 
       {/* Mobile slide-over drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-slate-950/60"
+            className="fixed inset-0 bg-[rgb(12_18_41/0.42)] backdrop-blur-[2px]"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
           <aside className="relative z-10 h-full w-72 max-w-[85vw] shadow-2xl">
-            {sidebarContent}
+            {renderContent(false)}
           </aside>
         </div>
       )}

@@ -1,37 +1,68 @@
 
 @import "tailwindcss";
 
-:root {
-  --radius: 0.875rem;
+@property --p {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
 
-  /* Main surfaces */
-  --background: #faf9f6;
-  --foreground: #202321;
+:root {
+  --radius: 0.75rem;
+
+  /* v2 warm paper & ink blue palette */
+  --background: #f7f6f1;
+  --foreground: #1d2130;
   --card: #ffffff;
-  --card-foreground: #202321;
+  --card-foreground: #1d2130;
   --popover: #ffffff;
-  --popover-foreground: #202321;
+  --popover-foreground: #1d2130;
 
   /* Brand */
-  --primary: #315c52;
+  --primary: #2446c7;
   --primary-foreground: #ffffff;
+  --primary-hover: #2a50d9;
+  --primary-strong: #1b379f;
+  --night: #0c1229;
 
   /* Supporting colors */
-  --secondary: #f0f1ed;
-  --secondary-foreground: #303a35;
-  --muted: #f3f2ee;
-  --muted-foreground: #777d77;
-  --accent: #eaf1ed;
-  --accent-foreground: #315c52;
+  --secondary: #eeede6;
+  --secondary-foreground: #1d2130;
+  --muted: #eeede6;
+  --muted-foreground: #535866;
+  --subtle: #686d79;
+  --accent: #e9edfb;
+  --accent-foreground: #1b379f;
+
+  /* Semantic statuses */
+  --ok: #1f7548;
+  --ok-bg: #e4f1e8;
+  --warn: #94570a;
+  --warn-bg: #f7ecda;
+  --miss: #ae3443;
+  --miss-bg: #f8e3e5;
 
   /* States */
-  --destructive: #c44d4d;
+  --destructive: #ae3443;
   --destructive-foreground: #ffffff;
 
   /* Borders and focus */
-  --border: #e8e6df;
-  --input: #deded6;
-  --ring: #78978b;
+  --border: #e3e1d9;
+  --border-strong: #cbc8bc;
+  --input: #cbc8bc;
+  --ring: #2446c7;
+
+  /* Shadows & motion */
+  --shadow-card: 0 1px 2px rgb(12 18 41 / 0.05),
+    0 8px 24px -16px rgb(12 18 41 / 0.18);
+  --shadow-hover: 0 2px 4px rgb(12 18 41 / 0.05),
+    0 18px 36px -18px rgb(12 18 41 / 0.32);
+  --shadow-key: inset 0 0 0 1px rgb(29 33 48 / 0.12),
+    inset 0 -2px 0 rgb(29 33 48 / 0.05), 0 1px 2px rgb(12 18 41 / 0.06);
+  --shadow-key-primary: inset 0 1px 0 rgb(255 255 255 / 0.2),
+    inset 0 -2px 0 rgb(8 16 60 / 0.3), 0 1px 2px rgb(12 18 41 / 0.2);
+  --ease-v2: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --spring-v2: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 @theme inline {
@@ -55,10 +86,18 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --color-night: var(--night);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-miss: var(--miss);
+  --color-miss-bg: var(--miss-bg);
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
 
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system,
     BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -76,7 +115,14 @@
   body {
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-sans);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-feature-settings: "cv11", "ss01";
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.022em;
   }
 
   button,
@@ -91,7 +137,165 @@
   }
 
   ::selection {
-    background: #dce9e2;
-    color: #203a31;
+    background: var(--accent);
+    color: var(--primary-strong);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
+
+/* ---------- v2 utility classes & animations ---------- */
+.v2-card {
+  box-shadow: var(--shadow-card);
+}
+
+.v2-lift {
+  transition: transform 0.25s var(--ease-v2), box-shadow 0.25s var(--ease-v2),
+    border-color 0.25s;
+}
+
+.v2-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-hover);
+  border-color: var(--border-strong);
+}
+
+.v2-press:active:not(:disabled) {
+  transform: translateY(1px) scale(0.97);
+}
+
+.v2-rise {
+  animation: v2-rise 0.45s var(--ease-v2) both;
+}
+
+.v2-shake {
+  animation: v2-shake 0.42s var(--ease-v2);
+}
+
+.v2-pop {
+  animation: v2-pop 0.45s var(--spring-v2) both;
+}
+
+.v2-pulse {
+  animation: v2-pulse 2s infinite;
+}
+
+.v2-ring {
+  --p: 0;
+  --c: var(--warn);
+  background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--secondary) 0);
+  transition: --p 1.1s var(--ease-v2);
+}
+
+.v2-dz-border rect {
+  x: 1px;
+  y: 1px;
+  width: calc(100% - 2px);
+  height: calc(100% - 2px);
+  rx: 20px;
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 9 6;
+  animation: v2-march 14s linear infinite;
+  transition: stroke 0.25s, stroke-width 0.25s;
+}
+
+.v2-dz:hover .v2-dz-border rect {
+  stroke: var(--primary);
+}
+
+.v2-dz-over .v2-dz-border rect {
+  stroke: var(--primary);
+  stroke-width: 2.25;
+  animation-duration: 1.2s;
+}
+
+.v2-doc-badge {
+  clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%);
+  position: relative;
+}
+
+.v2-doc-badge::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 11px;
+  height: 11px;
+  background: rgb(12 18 41 / 0.12);
+  border-bottom-left-radius: 3px;
+}
+
+@keyframes v2-march {
+  to {
+    stroke-dashoffset: -150;
+  }
+}
+
+@keyframes v2-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes v2-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes v2-pop {
+  from {
+    transform: scale(0);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes v2-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(31 117 72 / 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgb(31 117 72 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(31 117 72 / 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
