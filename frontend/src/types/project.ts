@@ -1,3 +1,4 @@
+
 export type ProjectStatus = "draft" | "intake_complete" | "archived";
 
 export type ProjectStage =
@@ -88,4 +89,31 @@ export interface DocumentExtractionResponse {
   extracted_text: string;
   character_count: number;
   processing_status: "completed";
+}
+
+export type AnalysisClassification = "explicit" | "inferred";
+export type AnalysisConfidence = "high" | "medium" | "low";
+
+export interface AnalysisPoint {
+  text: string;
+  classification: AnalysisClassification;
+  evidence: string | null;
+  confidence: AnalysisConfidence;
+}
+
+export interface DocumentAnalysis {
+  executive_summary: string;
+  core_problem: AnalysisPoint[];
+  objectives: AnalysisPoint[];
+  functional_requirements: AnalysisPoint[];
+  non_functional_requirements: AnalysisPoint[];
+  stakeholders: AnalysisPoint[];
+  technical_constraints: AnalysisPoint[];
+  assumptions: AnalysisPoint[];
+  risks: AnalysisPoint[];
+  success_criteria: AnalysisPoint[];
+}
+
+export interface DocumentAnalysisRequest {
+  document_text: string;
 }

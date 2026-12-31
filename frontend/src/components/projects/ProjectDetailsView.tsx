@@ -35,6 +35,7 @@ import type {
 import { DeleteProjectDialog } from "@/components/projects/DeleteProjectDialog";
 import { DocumentUploadCard } from "@/components/documents/DocumentUploadCard";
 import { ProjectForm } from "@/components/projects/ProjectForm";
+import { ReadinessRing } from "@/components/projects/ReadinessRing";
 import {
   computeIntakeBreakdown,
   getCategoryLabel,
@@ -68,6 +69,7 @@ export function ProjectDetailsView({
   onProjectUpdated,
   onProjectDeleted,
 }: ProjectDetailsViewProps) {
+  const [activeTab, setActiveTab] = useState<"overview" | "documents" | "completeness">("overview");
   const [isEditing, setIsEditing] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
@@ -288,32 +290,47 @@ export function ProjectDetailsView({
       )}
 
       {/* Header Summary Card */}
-      <Card>
+      <Card className="v2-card rounded-[16px]">
         <CardContent className="space-y-4 p-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="space-y-1.5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">
+                <h2 className="text-xl font-bold tracking-tight text-foreground sm:text-2xl">
                   {project.title}
                 </h2>
                 <Badge variant={statusInfo.variant}>{statusInfo.label}</Badge>
               </div>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-muted-foreground">
                 Client:{" "}
-                <span className="font-medium text-slate-800">
+                <span className="font-medium text-foreground">
                   {project.client_name || "Not specified"}
                 </span>
               </p>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <Badge variant="outline">
+                  Category: {getCategoryLabel(project.category_hint)}
+                </Badge>
+                <Badge variant="accent">
+                  Stage {stageInfo?.order ?? 1}:{" "}
+                  {stageInfo?.label ?? project.current_stage}
+                </Badge>
+              </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline">
-                Category: {getCategoryLabel(project.category_hint)}
-              </Badge>
-              <Badge variant="accent">
-                Stage {stageInfo?.order ?? 1}:{" "}
-                {stageInfo?.label ?? project.current_stage}
-              </Badge>
+            <div className="flex shrink-0 items-center gap-3.5 rounded-xl bg-background/80 px-3.5 py-2.5">
+              <ReadinessRing value={project.intake_completeness} />
+              <div className="text-sm">
+                <div className="font-semibold text-foreground">
+                  {project.intake_completeness >= 80
+                    ? "Intake ready"
+                    : project.intake_completeness >= 40
+                      ? "In progress"
+                      : "Needs details"}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {project.intake_completeness}% server-calculated
+                </div>
+              </div>
             </div>
           </div>
 
@@ -367,59 +384,203 @@ export function ProjectDetailsView({
         </CardContent>
       </Card>
 
-      {/* Main Details Grid */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle>Raw Idea & Problem Description</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
-                {project.raw_idea}
-              </p>
+      {/* V0-style underline tabs */}
+      <div
+        role="tablist"
+        aria-label="Project sections"
+        className="flex gap-1 overflow-x-auto border-b border-border"
+      >
+        {(
+          [
+            { id: "overview", label: "Overview" },
+            { id: "documents", label: "Documents & AI" },
+            {
+              id: "completeness",
+              label: "Completeness",
+              count: `${project.intake_completeness}%`,
+            },
+          ] as const
+        ).map((tab) => {
+          const isSelected = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isSelected}
+              onClick={() => setActiveTab(tab.id)}
+              className={`relative inline-flex items-center gap-1.5 px-3 py-2.5 text-sm whitespace-nowrap transition-colors cursor-pointer ${
+                isSelected
+                  ? "font-semibold text-foreground"
+                  : "font-medium text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {tab.label}
+              {"count" in tab && (
+                <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-semibold text-foreground tabular-nums">
+                  {tab.count}
+                </span>
+              )}
+              <span
+                aria-hidden="true"
+                className={`absolute right-2.5 bottom-[-1px] left-2.5 h-0.5 rounded-sm bg-primary transition-transform duration-200 ${
+                  isSelected ? "scale-x-100" : "scale-x-0"
+                }`}
+              />
+            </button>
+          );
+        })}
+      </div>
 
-              <div className="border-t border-border pt-4">
-                <h4 className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                  Problem Statement
-                </h4>
-                <p className="mt-1.5 whitespace-pre-wrap text-sm text-slate-700">
-                  {project.problem_statement || "Not provided yet."}
-                </p>
-              </div>
-
-              <div className="border-t border-border pt-4">
-                <h4 className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-slate-500 uppercase">
-                  <Users className="h-3.5 w-3.5" />
-                  Target Users
-                </h4>
-                <p className="mt-1.5 whitespace-pre-wrap text-sm text-slate-700">
-                  {project.target_users || "Not specified yet."}
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-            <Card>
+      {/* Tab Content */}
+      {activeTab === "overview" && (
+        <div className="v2-rise grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <div className="space-y-6 lg:col-span-2">
+            <Card className="v2-card rounded-[16px]">
               <CardHeader>
-                <CardTitle>Objectives ({project.objectives.length})</CardTitle>
-                <CardDescription>Desired project outcomes</CardDescription>
+                <CardTitle className="text-foreground">
+                  Raw Idea & Problem Description
+                </CardTitle>
               </CardHeader>
-              <CardContent>
-                {project.objectives.length === 0 ? (
-                  <p className="text-sm text-slate-500">
-                    No objectives recorded yet.
+              <CardContent className="space-y-5">
+                <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+                  {project.raw_idea}
+                </p>
+
+                <div className="border-t border-border pt-4">
+                  <h4 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                    Problem Statement
+                  </h4>
+                  <p className="mt-1.5 whitespace-pre-wrap text-sm text-foreground">
+                    {project.problem_statement || "Not provided yet."}
                   </p>
-                ) : (
+                </div>
+
+                <div className="border-t border-border pt-4">
+                  <h4 className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                    <Users className="h-3.5 w-3.5" />
+                    Target Users
+                  </h4>
+                  <p className="mt-1.5 whitespace-pre-wrap text-sm text-foreground">
+                    {project.target_users || "Not specified yet."}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+              <Card className="v2-card rounded-[16px]">
+                <CardHeader>
+                  <CardTitle className="text-foreground">
+                    Objectives ({project.objectives.length})
+                  </CardTitle>
+                  <CardDescription>Desired project outcomes</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {project.objectives.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      No objectives recorded yet.
+                    </p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {project.objectives.map((obj, idx) => (
+                        <li
+                          key={`${obj}-${idx}`}
+                          className="flex items-start gap-2 rounded-lg border border-border bg-background/80 px-3 py-2 text-sm text-foreground"
+                        >
+                          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                          <span>{obj}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="v2-card rounded-[16px]">
+                <CardHeader>
+                  <CardTitle className="text-foreground">
+                    Constraints ({project.constraints.length})
+                  </CardTitle>
+                  <CardDescription>
+                    Technical & operational limits
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {project.constraints.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      No constraints recorded yet.
+                    </p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {project.constraints.map((constraint, idx) => (
+                        <li
+                          key={`${constraint}-${idx}`}
+                          className="flex items-start gap-2 rounded-lg border border-border bg-background/80 px-3 py-2 text-sm text-foreground"
+                        >
+                          <Circle className="mt-1 h-2.5 w-2.5 shrink-0 fill-muted-foreground text-muted-foreground" />
+                          <span>{constraint}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+
+          {/* Right column metadata */}
+          <div className="space-y-6">
+            <Card className="v2-card rounded-[16px]">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-foreground">
+                    Intake Completeness
+                  </CardTitle>
+                  <Badge
+                    variant={
+                      project.intake_completeness >= 80
+                        ? "success"
+                        : project.intake_completeness >= 40
+                          ? "warning"
+                          : "destructive"
+                    }
+                  >
+                    {project.intake_completeness}%
+                  </Badge>
+                </div>
+                <CardDescription>
+                  Server-calculated readiness score
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Progress value={project.intake_completeness} />
+                {breakdown && (
                   <ul className="space-y-2">
-                    {project.objectives.map((obj, idx) => (
+                    {breakdown.items.map((item) => (
                       <li
-                        key={`${obj}-${idx}`}
-                        className="flex items-start gap-2 rounded-lg border border-border bg-slate-50/70 px-3 py-2 text-sm text-slate-800"
+                        key={item.key}
+                        className="flex items-center justify-between gap-2 text-xs"
                       >
-                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
-                        <span>{obj}</span>
+                        <span className="flex items-center gap-2">
+                          {item.completed ? (
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-ok" />
+                          ) : (
+                            <Circle className="h-3.5 w-3.5 shrink-0 text-border" />
+                          )}
+                          <span
+                            className={
+                              item.completed
+                                ? "text-foreground"
+                                : "text-muted-foreground"
+                            }
+                          >
+                            {item.label}
+                          </span>
+                        </span>
+                        <span className="font-medium text-muted-foreground tabular-nums">
+                          {item.points}/{item.maxPoints}
+                        </span>
                       </li>
                     ))}
                   </ul>
@@ -427,87 +588,86 @@ export function ProjectDetailsView({
               </CardContent>
             </Card>
 
-            <Card>
+            <Card className="v2-card rounded-[16px]">
               <CardHeader>
-                <CardTitle>
-                  Constraints ({project.constraints.length})
+                <CardTitle className="text-foreground">
+                  Record Metadata
                 </CardTitle>
-                <CardDescription>
-                  Technical & operational limits
-                </CardDescription>
               </CardHeader>
-              <CardContent>
-                {project.constraints.length === 0 ? (
-                  <p className="text-sm text-slate-500">
-                    No constraints recorded yet.
-                  </p>
-                ) : (
-                  <ul className="space-y-2">
-                    {project.constraints.map((constraint, idx) => (
-                      <li
-                        key={`${constraint}-${idx}`}
-                        className="flex items-start gap-2 rounded-lg border border-border bg-slate-50/70 px-3 py-2 text-sm text-slate-800"
-                      >
-                        <Circle className="mt-1 h-2.5 w-2.5 shrink-0 fill-slate-400 text-slate-400" />
-                        <span>{constraint}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+              <CardContent className="space-y-2.5 text-xs">
+                <div className="flex justify-between gap-2">
+                  <span className="text-muted-foreground">Project ID</span>
+                  <span className="truncate font-mono text-foreground">
+                    {project.id}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-muted-foreground">Currency</span>
+                  <span className="font-medium text-foreground">
+                    {project.currency}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-muted-foreground">Created</span>
+                  <span className="text-foreground">
+                    {formatRelativeDate(project.created_at)}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-muted-foreground">Updated</span>
+                  <span className="text-foreground">
+                    {formatRelativeDate(project.updated_at)}
+                  </span>
+                </div>
               </CardContent>
             </Card>
           </div>
+        </div>
+      )}
 
+      {activeTab === "documents" && (
+        <div className="v2-rise">
           <DocumentUploadCard />
         </div>
+      )}
 
-        {/* Right column: Completeness & Metadata */}
-        <div className="space-y-6">
-          <Card>
+      {activeTab === "completeness" && (
+        <div className="v2-rise grid grid-cols-1 gap-6 md:grid-cols-2">
+          <Card className="v2-card rounded-[16px]">
             <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle>Intake Completeness</CardTitle>
-                <Badge
-                  variant={
-                    project.intake_completeness >= 80
-                      ? "success"
-                      : project.intake_completeness >= 40
-                        ? "accent"
-                        : "warning"
-                  }
-                >
-                  {project.intake_completeness}%
-                </Badge>
-              </div>
+              <CardTitle className="text-foreground">
+                Readiness Breakdown
+              </CardTitle>
               <CardDescription>
-                Server-calculated readiness score
+                Server-calculated score based on saved intake fields
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <Progress value={project.intake_completeness} />
-
               {breakdown && (
-                <ul className="space-y-2">
+                <ul className="space-y-2.5">
                   {breakdown.items.map((item) => (
                     <li
                       key={item.key}
-                      className="flex items-center justify-between gap-2 text-xs"
+                      className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background/70 px-3 py-2 text-xs"
                     >
                       <span className="flex items-center gap-2">
                         {item.completed ? (
-                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-ok" />
                         ) : (
-                          <Circle className="h-3.5 w-3.5 shrink-0 text-slate-300" />
+                          <Circle className="h-4 w-4 shrink-0 text-border" />
                         )}
                         <span
                           className={
-                            item.completed ? "text-slate-900" : "text-slate-500"
+                            item.completed
+                              ? "font-medium text-foreground"
+                              : "text-muted-foreground"
                           }
                         >
                           {item.label}
                         </span>
                       </span>
-                      <span className="font-medium text-slate-500 tabular-nums">
+                      <span className="font-semibold text-foreground tabular-nums">
                         {item.points}/{item.maxPoints}
                       </span>
                     </li>
@@ -517,37 +677,42 @@ export function ProjectDetailsView({
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="v2-card rounded-[16px]">
             <CardHeader>
-              <CardTitle>Record Metadata</CardTitle>
+              <CardTitle className="text-foreground">Record Metadata</CardTitle>
+              <CardDescription>
+                Persistence and audit timestamps
+              </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-2.5 text-xs">
-              <div className="flex justify-between gap-2">
-                <span className="text-slate-500">Project ID</span>
-                <span className="font-mono text-slate-700">{project.id}</span>
+            <CardContent className="space-y-3 text-sm">
+              <div className="flex justify-between gap-2 border-b border-border pb-2">
+                <span className="text-muted-foreground">Project ID</span>
+                <span className="truncate font-mono text-xs text-foreground">
+                  {project.id}
+                </span>
               </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-slate-500">Currency</span>
-                <span className="font-medium text-slate-800">
+              <div className="flex justify-between gap-2 border-b border-border pb-2">
+                <span className="text-muted-foreground">Currency</span>
+                <span className="font-medium text-foreground">
                   {project.currency}
                 </span>
               </div>
-              <div className="flex justify-between gap-2">
-                <span className="text-slate-500">Created</span>
-                <span className="text-slate-800">
+              <div className="flex justify-between gap-2 border-b border-border pb-2">
+                <span className="text-muted-foreground">Created</span>
+                <span className="text-foreground">
                   {formatRelativeDate(project.created_at)}
                 </span>
               </div>
               <div className="flex justify-between gap-2">
-                <span className="text-slate-500">Updated</span>
-                <span className="text-slate-800">
+                <span className="text-muted-foreground">Updated</span>
+                <span className="text-foreground">
                   {formatRelativeDate(project.updated_at)}
                 </span>
               </div>
             </CardContent>
           </Card>
         </div>
-      </div>
+      )}
 
       <DeleteProjectDialog
         open={deleteDialogOpen}

@@ -1,21 +1,36 @@
+
 import {
   useRef,
   useState,
   type ChangeEvent,
   type DragEvent,
 } from "react";
+
 import {
   Check,
   Copy,
   FileText,
   Loader2,
   RotateCcw,
+  ShieldCheck,
   UploadCloud,
+  Sparkles,
 } from "lucide-react";
-import { extractDocumentText } from "@/api/documents";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+
+import {
+  analyzeDocument,
+  extractDocumentText,
+} from "@/api/documents";
+
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@/components/ui/alert";
+
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+
 import {
   Card,
   CardContent,
@@ -23,21 +38,82 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
-import type { DocumentExtractionResponse } from "@/types/project";
 
-const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+import type {
+  DocumentAnalysis,
+  DocumentExtractionResponse,
+  AnalysisPoint,
+} from "@/types/project";
+
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = [".pdf", ".docx"];
 
 function formatFileSize(bytes: number): string {
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
+  if (bytes < 1024) return `${bytes} B`;
+
   if (bytes < 1024 * 1024) {
     return `${(bytes / 1024).toFixed(1)} KB`;
   }
+
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function AnalysisSection({
+  title,
+  points,
+}: {
+  title: string;
+  points: AnalysisPoint[];
+}) {
+  if (!points.length) return null;
+
+  return (
+    <div className="v2-lift space-y-3 rounded-xl border border-border bg-card p-4">
+      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+
+      <div className="space-y-3">
+        {points.map((point, index) => (
+          <div
+            key={`${title}-${index}`}
+            className={cn(
+              "space-y-2 rounded-lg border p-3",
+              point.classification === "explicit"
+                ? "border-border bg-background/60"
+                : "border-dashed border-amber-300 bg-warn-bg/35",
+            )}
+          >
+            <p className="text-sm leading-relaxed text-foreground">
+              {point.text}
+            </p>
+
+            <div className="flex flex-wrap gap-2">
+              <Badge
+                variant={
+                  point.classification === "explicit" ? "success" : "warning"
+                }
+                className="capitalize"
+              >
+                {point.classification}
+              </Badge>
+
+              <Badge variant="secondary" className="capitalize">
+                Confidence: {point.confidence}
+              </Badge>
+            </div>
+
+            {point.evidence && (
+              <p className="text-xs italic text-muted-foreground">
+                Evidence: &ldquo;{point.evidence}&rdquo;
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 export function DocumentUploadCard() {
@@ -47,33 +123,51 @@ export function DocumentUploadCard() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
   const [progressValue, setProgressValue] = useState(0);
+
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<DocumentExtractionResponse | null>(null);
+  const [result, setResult] =
+    useState<DocumentExtractionResponse | null>(null);
+
   const [copied, setCopied] = useState(false);
+
+  const [analyzing, setAnalyzing] = useState(false);
+  const [analysis, setAnalysis] =
+    useState<DocumentAnalysis | null>(null);
+
+  const [analysisError, setAnalysisError] =
+    useState<string | null>(null);
 
   const validateClientFile = (file: File): string | null => {
     const lowerName = file.name.toLowerCase();
+
     const hasAllowedExt = ALLOWED_EXTENSIONS.some((ext) =>
       lowerName.endsWith(ext),
     );
+
     if (!hasAllowedExt) {
       return "Unsupported file format. Please upload a .pdf or .docx file.";
     }
+
     if (file.size === 0) {
       return "The selected file is empty (0 bytes).";
     }
+
     if (file.size > MAX_FILE_BYTES) {
       return `File size (${formatFileSize(file.size)}) exceeds the 10 MB limit.`;
     }
+
     return null;
   };
 
   const processFile = async (file: File) => {
     setError(null);
+    setAnalysisError(null);
     setResult(null);
+    setAnalysis(null);
     setCopied(false);
 
     const validationError = validateClientFile(file);
+
     if (validationError) {
       setSelectedFile(file);
       setError(validationError);
@@ -85,15 +179,19 @@ export function DocumentUploadCard() {
     setProgressValue(35);
 
     const progressTimer = window.setInterval(() => {
-      setProgressValue((prev) => (prev < 85 ? prev + 10 : prev));
+      setProgressValue((prev) =>
+        prev < 85 ? prev + 10 : prev,
+      );
     }, 180);
 
     try {
       const extracted = await extractDocumentText(file);
+
       setProgressValue(100);
       setResult(extracted);
     } catch (err) {
       setProgressValue(0);
+
       setError(
         err instanceof Error
           ? err.message
@@ -105,17 +203,22 @@ export function DocumentUploadCard() {
     }
   };
 
-  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
     const file = event.target.files?.[0];
+
     if (file) {
       void processFile(file);
     }
+
     event.target.value = "";
   };
 
   const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     event.stopPropagation();
+
     if (!uploading) {
       setIsDragging(true);
     }
@@ -131,10 +234,11 @@ export function DocumentUploadCard() {
     event.preventDefault();
     event.stopPropagation();
     setIsDragging(false);
-    if (uploading) {
-      return;
-    }
+
+    if (uploading) return;
+
     const file = event.dataTransfer.files?.[0];
+
     if (file) {
       void processFile(file);
     }
@@ -146,35 +250,100 @@ export function DocumentUploadCard() {
     setError(null);
     setProgressValue(0);
     setCopied(false);
+    setAnalysis(null);
+    setAnalysisError(null);
+    setAnalyzing(false);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
   };
 
   const handleCopy = async () => {
-    if (!result?.extracted_text) {
-      return;
-    }
+    if (!result?.extracted_text) return;
+
     try {
       await navigator.clipboard.writeText(result.extracted_text);
       setCopied(true);
+
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
     }
   };
 
+  const handleAnalyze = async () => {
+    if (!result?.extracted_text || analyzing) return;
+
+    setAnalyzing(true);
+    setAnalysisError(null);
+    setAnalysis(null);
+
+    try {
+      const response = await analyzeDocument(
+        result.extracted_text,
+      );
+
+      setAnalysis(response);
+    } catch (err) {
+      setAnalysisError(
+        err instanceof Error
+          ? err.message
+          : "Failed to analyze the document. Please try again.",
+      );
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const analysisSections: {
+    title: string;
+    points: AnalysisPoint[];
+  }[] = analysis
+    ? [
+        { title: "Core Problem", points: analysis.core_problem },
+        { title: "Objectives", points: analysis.objectives },
+        {
+          title: "Functional Requirements",
+          points: analysis.functional_requirements,
+        },
+        {
+          title: "Non-Functional Requirements",
+          points: analysis.non_functional_requirements,
+        },
+        { title: "Stakeholders", points: analysis.stakeholders },
+        {
+          title: "Technical Constraints",
+          points: analysis.technical_constraints,
+        },
+        { title: "Assumptions", points: analysis.assumptions },
+        { title: "Risks", points: analysis.risks },
+        {
+          title: "Success Criteria",
+          points: analysis.success_criteria,
+        },
+      ]
+    : [];
+
   return (
-    <Card>
-      <CardHeader>
+    <div className="v2-rise grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
+      <Card className="v2-card min-w-0 rounded-[16px]">
+        <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <CardTitle className="flex items-center gap-2">
-              <FileText className="h-4.5 w-4.5 text-indigo-600" />
+            <CardTitle className="flex items-center gap-2 text-foreground">
+              <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-accent text-primary">
+                <FileText className="h-4 w-4" />
+              </span>
               Document Ingestion (PDF / DOCX)
             </CardTitle>
-            <CardDescription className="mt-1">
-              Upload a project specification, RFP, or client brief (.pdf or
-              .docx, max 10 MB) to extract readable text.
+
+            <CardDescription className="mt-1.5">
+              Upload a project specification, RFP, or client brief
+              to extract and analyze its contents using AI.
             </CardDescription>
           </div>
+
           {(selectedFile || result || error) && !uploading && (
             <Button
               type="button"
@@ -197,10 +366,10 @@ export function DocumentUploadCard() {
           onChange={handleFileChange}
           aria-label="Upload PDF or DOCX document"
           className="hidden"
-          disabled={uploading}
+          disabled={uploading || analyzing}
         />
 
-        {/* Dropzone */}
+        {/* Upload Dropzone */}
         <div
           role="region"
           aria-label="Document drop zone"
@@ -208,54 +377,79 @@ export function DocumentUploadCard() {
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           className={cn(
-            "flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors",
-            isDragging
-              ? "border-primary bg-indigo-50/70"
-              : "border-slate-300 bg-slate-50/60 hover:border-slate-400",
-            uploading && "pointer-events-none opacity-75",
+            "v2-dz relative flex min-h-[240px] flex-col items-center justify-center rounded-[20px] bg-card px-6 py-10 text-center transition-all duration-200",
+            isDragging && "v2-dz-over scale-[1.01] bg-accent/60 shadow-[0_0_0_6px_rgb(36_70_199/0.08)]",
+            uploading && "pointer-events-none opacity-80",
+            error && "v2-shake",
           )}
         >
-          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-indigo-600 shadow-xs ring-1 ring-slate-200">
+          <svg
+            aria-hidden="true"
+            className="v2-dz-border pointer-events-none absolute inset-0 h-full w-full overflow-visible"
+          >
+            <rect />
+          </svg>
+
+          <div
+            className={cn(
+              "relative flex h-16 w-16 items-center justify-center rounded-[18px] bg-accent text-primary transition-transform duration-300",
+              isDragging && "-translate-y-1.5 scale-105 bg-primary text-primary-foreground",
+            )}
+          >
             {uploading ? (
-              <Loader2 className="h-5 w-5 animate-spin" />
+              <Loader2 className="h-7 w-7 animate-spin" />
             ) : (
-              <UploadCloud className="h-5 w-5" />
+              <UploadCloud className="h-7 w-7" />
             )}
           </div>
 
-          <p className="mt-3 text-sm font-medium text-slate-900">
+          <p className="relative mt-4 text-lg font-semibold tracking-tight text-foreground">
             {uploading
               ? "Extracting document text..."
-              : "Drag and drop your PDF or DOCX here"}
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            Supports .pdf and .docx up to 10 MB
+              : isDragging
+                ? "Drop to add document"
+                : "Drag and drop your PDF or DOCX here"}
           </p>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="mt-4 bg-white"
-            disabled={uploading}
-            onClick={() => fileInputRef.current?.click()}
-          >
-            Select Document
-          </Button>
+          <p className="relative mt-1.5 max-w-md text-sm text-muted-foreground">
+            Requirement docs, RFPs, and client briefs up to 10 MB
+          </p>
+
+          <div className="relative mt-4 flex flex-wrap items-center justify-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={uploading || analyzing}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              Select Document
+            </Button>
+          </div>
+
+          <div className="relative mt-4 flex items-center gap-1.5" aria-hidden="true">
+            <span className="rounded-md bg-secondary px-2 py-0.5 text-[11px] font-semibold tracking-wide text-muted-foreground">
+              PDF
+            </span>
+            <span className="rounded-md bg-secondary px-2 py-0.5 text-[11px] font-semibold tracking-wide text-muted-foreground">
+              DOCX
+            </span>
+          </div>
         </div>
 
-        {/* Upload / Processing Progress */}
+        {/* Upload Progress */}
         {uploading && selectedFile && (
-          <div className="space-y-2 rounded-lg border border-border bg-slate-50 p-3.5">
+          <div className="v2-rise space-y-2 rounded-xl border border-border bg-card p-3.5">
             <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="truncate font-medium text-slate-800">
-                Processing: {selectedFile.name} (
-                {formatFileSize(selectedFile.size)})
+              <span className="truncate font-semibold text-foreground">
+                Processing: {selectedFile.name}
               </span>
-              <span className="font-semibold text-indigo-700 tabular-nums">
+
+              <span className="font-semibold text-primary tabular-nums">
                 {progressValue}%
               </span>
             </div>
+
             <Progress
               value={progressValue}
               ariaLabel="Document extraction progress"
@@ -263,59 +457,227 @@ export function DocumentUploadCard() {
           </div>
         )}
 
-        {/* Error Display */}
+        {/* Extraction Error */}
         {error && (
-          <Alert variant="destructive">
+          <Alert variant="destructive" className="v2-rise">
             <AlertTitle>Document extraction failed</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
 
-        {/* Extracted Result Preview */}
+        {/* Extracted Document */}
         {result && (
-          <div className="space-y-3 rounded-xl border border-border bg-white p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="truncate text-sm font-semibold text-slate-900">
-                    {result.filename}
-                  </span>
-                  <Badge variant="accent" className="uppercase">
-                    {result.file_type}
-                  </Badge>
-                  <Badge variant="success" className="capitalize">
-                    {result.processing_status}
-                  </Badge>
+          <div className="v2-rise space-y-4 rounded-[16px] border border-border bg-card p-4 shadow-[var(--shadow-card)]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <div
+                  aria-hidden="true"
+                  className={cn(
+                    "v2-doc-badge flex h-12 w-10 shrink-0 items-end justify-center rounded-[7px] pb-1.5 text-[9.5px] font-bold tracking-wider uppercase",
+                    result.file_type === "pdf"
+                      ? "bg-accent text-accent-foreground"
+                      : "bg-secondary text-foreground",
+                  )}
+                >
+                  {result.file_type}
                 </div>
-                <p className="text-xs text-slate-500 tabular-nums">
-                  {result.character_count.toLocaleString()} characters extracted
-                </p>
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="truncate text-sm font-semibold text-foreground">
+                      {result.filename}
+                    </span>
+
+                    <Badge variant="success" className="capitalize">
+                      <Check className="v2-pop h-3 w-3" />
+                      {result.processing_status}
+                    </Badge>
+                  </div>
+
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    {result.character_count.toLocaleString()} characters
+                    extracted
+                  </p>
+                </div>
               </div>
 
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 size="sm"
                 onClick={() => void handleCopy()}
               >
                 {copied ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  <Check className="h-3.5 w-3.5 text-ok" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}
+
                 {copied ? "Copied" : "Copy Text"}
               </Button>
             </div>
 
             <div
               aria-label="Extracted document text preview"
-              className="max-h-96 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/80 p-4 text-sm leading-relaxed whitespace-pre-wrap text-slate-800"
+              className="max-h-96 overflow-y-auto rounded-xl border border-border bg-background/80 p-4 text-sm leading-relaxed whitespace-pre-wrap text-foreground"
             >
               {result.extracted_text}
+            </div>
+
+            {/* Gemini Analysis Button */}
+            <div className="border-t border-border pt-4">
+              <Button
+                type="button"
+                className="w-full"
+                disabled={analyzing || uploading}
+                onClick={() => void handleAnalyze()}
+              >
+                {analyzing ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Analyzing with Gemini...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4" />
+                    Analyze Document with AI
+                  </>
+                )}
+              </Button>
+
+              <p className="mt-2 text-center text-xs text-muted-foreground">
+                Gemini identifies requirements, objectives, risks,
+                stakeholders and more.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Analysis Error */}
+        {analysisError && (
+          <Alert variant="destructive" className="v2-rise">
+            <AlertTitle>AI analysis failed</AlertTitle>
+            <AlertDescription>{analysisError}</AlertDescription>
+          </Alert>
+        )}
+
+        {/* Gemini Analysis Results */}
+        {analysis && (
+          <div className="v2-rise space-y-4 rounded-[16px] border border-primary/20 bg-accent/40 p-4 sm:p-5">
+            <div className="flex items-center gap-2.5 border-b border-border pb-3">
+              <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-primary text-primary-foreground">
+                <Sparkles className="h-4 w-4" />
+              </span>
+
+              <div>
+                <h2 className="font-semibold text-foreground">
+                  AI Document Analysis
+                </h2>
+
+                <p className="text-xs text-muted-foreground">
+                  Structured insights generated by Gemini
+                </p>
+              </div>
+            </div>
+
+            {/* Executive Summary */}
+            <div className="rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)]">
+              <h3 className="mb-2 text-sm font-semibold text-foreground">
+                Executive Summary
+              </h3>
+
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                {analysis.executive_summary}
+              </p>
+            </div>
+
+            {/* Analysis Sections */}
+            <div className="grid gap-3 md:grid-cols-2">
+              {analysisSections.map((section) => (
+                <AnalysisSection
+                  key={section.title}
+                  title={section.title}
+                  points={section.points}
+                />
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+              <p className="text-xs text-muted-foreground">
+                Review inferred findings before treating them as
+                confirmed requirements.
+              </p>
+
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={analyzing}
+                onClick={() => void handleAnalyze()}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Analyze Again
+              </Button>
             </div>
           </div>
         )}
       </CardContent>
     </Card>
+
+      {/* V0-style right-column "What happens next" card */}
+      <aside
+        aria-labelledby="upload-steps-heading"
+        className="v2-card flex flex-col gap-4 rounded-[16px] border border-border bg-card p-5"
+      >
+        <h3
+          id="upload-steps-heading"
+          className="text-[15px] font-semibold text-foreground"
+        >
+          What happens next
+        </h3>
+        <ol className="space-y-3.5">
+          <li className="flex gap-3 text-[13px] leading-relaxed text-muted-foreground">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-[8px] bg-accent text-xs font-bold text-accent-foreground">
+              1
+            </span>
+            <div>
+              <b className="block text-sm font-semibold text-foreground">
+                Extract
+              </b>
+              We pull readable text from your PDF or DOCX document via the API.
+            </div>
+          </li>
+          <li className="flex gap-3 text-[13px] leading-relaxed text-muted-foreground">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-[8px] bg-accent text-xs font-bold text-accent-foreground">
+              2
+            </span>
+            <div>
+              <b className="block text-sm font-semibold text-foreground">
+                Analyze
+              </b>
+              Gemini extracts goals, requirements, assumptions, risks, and
+              stakeholders.
+            </div>
+          </li>
+          <li className="flex gap-3 text-[13px] leading-relaxed text-muted-foreground">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-[8px] bg-accent text-xs font-bold text-accent-foreground">
+              3
+            </span>
+            <div>
+              <b className="block text-sm font-semibold text-foreground">
+                Verify
+              </b>
+              Every point is labeled explicit or inferred with evidence quotes
+              and confidence.
+            </div>
+          </li>
+        </ol>
+        <div className="flex gap-2.5 rounded-[10px] bg-background p-3 text-xs leading-relaxed text-muted-foreground">
+          <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-ok" />
+          <span>
+            Review inferred findings carefully before confirming final scope.
+          </span>
+        </div>
+      </aside>
+    </div>
   );
 }
