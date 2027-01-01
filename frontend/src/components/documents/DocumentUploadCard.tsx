@@ -206,6 +206,43 @@ export function DocumentUploadCard({
 
       setProgressValue(100);
       setResult(extracted);
+
+      // Importing a document should complete the brief workflow, not stop at
+      // showing extracted text. Analyse it and persist the resulting brief.
+      if (onAnalysisComplete) {
+        setAnalyzing(true);
+        try {
+          let response: DocumentAnalysis;
+          try {
+            response = await analyzeDocument(extracted.extracted_text);
+            setAnalysis(response);
+          } catch (err) {
+            setAnalysisError(
+              err instanceof Error
+                ? err.message
+                : "The document was extracted, but AI analysis failed.",
+            );
+            return;
+          }
+
+          try {
+            await onAnalysisComplete(
+              response,
+              extracted.extracted_text,
+              researchMode,
+              extracted.filename,
+            );
+          } catch (err) {
+            setSaveError(
+              err instanceof Error
+                ? err.message
+                : "Analysis completed, but the brief could not be saved.",
+            );
+          }
+        } finally {
+          setAnalyzing(false);
+        }
+      }
     } catch (err) {
       setProgressValue(0);
 

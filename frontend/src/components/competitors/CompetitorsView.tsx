@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { CompetitorAnalysis, CompetitorAnalysisRequest } from "@/types/competitor";
+import type { CompetitorAnalysis, CompetitorAnalysisRequest, FeatureRecommendation } from "@/types/competitor";
 import type { ProjectRead } from "@/types/project";
 
-interface Props { projects: ProjectRead[]; projectsLoading: boolean; initialRequest?: CompetitorAnalysisRequest | null; onInitialRequestConsumed?: () => void; }
+interface Props { projects: ProjectRead[]; projectsLoading: boolean; initialRequest?: CompetitorAnalysisRequest | null; onInitialRequestConsumed?: () => void; onSaveRecommendations: (projectId: string | null, request: CompetitorAnalysisRequest, recommendations: FeatureRecommendation[]) => Promise<void>; }
 const priorityLabel = { must_have: "Must have", high_impact: "High impact", innovative: "Innovative" } as const;
 function CoverageStatus({ status }: { status: "yes" | "partial" | "no" | "unknown" }) {
   const styles = { yes: "bg-emerald-500/10 text-emerald-700", partial: "bg-amber-500/10 text-amber-700", no: "bg-rose-500/10 text-rose-700", unknown: "bg-muted text-muted-foreground" };
@@ -20,7 +20,7 @@ function CoverageStatus({ status }: { status: "yes" | "partial" | "no" | "unknow
 
 const priorityVariant = { must_have: "destructive", high_impact: "warning", innovative: "accent" } as const;
 
-export function CompetitorsView({ projects, projectsLoading, initialRequest, onInitialRequestConsumed }: Props) {
+export function CompetitorsView({ projects, projectsLoading, initialRequest, onInitialRequestConsumed, onSaveRecommendations }: Props) {
   const [selectedId, setSelectedId] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -32,6 +32,45 @@ export function CompetitorsView({ projects, projectsLoading, initialRequest, onI
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const handledInitialRequest = useRef<CompetitorAnalysisRequest | null>(null);
+  const [selectedRecommendations, setSelectedRecommendations] = useState<string[]>([]);
+  const [savingRecommendations, setSavingRecommendations] = useState(false);
+
+  function toggleRecommendation(name: string) {
+    setSelectedRecommendations((current) =>
+      current.includes(name)
+        ? current.filter((item) => item !== name)
+        : [...current, name],
+    );
+  }
+
+  async function saveSelectedRecommendations() {
+    if (!selectedRecommendations.length) return;
+    const selected = (result?.recommendations ?? []).filter((item) =>
+      selectedRecommendations.includes(item.name),
+    );
+    if (!selected.length) return;
+
+    setSavingRecommendations(true);
+    setError(null);
+    try {
+      await onSaveRecommendations(
+        selectedId || null,
+        {
+          project_name: name.trim(),
+          mode,
+          project_description: description.trim(),
+          target_users: users.trim() || null,
+          current_features: features.split(/\r?\n/).map((item) => item.trim()).filter(Boolean).slice(0, 40),
+          region: region.trim() || "Global",
+        },
+        selected,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to add selected features to the brief.");
+    } finally {
+      setSavingRecommendations(false);
+    }
+  }
 
   useEffect(() => {
     if (!initialRequest || handledInitialRequest.current === initialRequest) return;
@@ -61,7 +100,7 @@ export function CompetitorsView({ projects, projectsLoading, initialRequest, onI
     setDescription(project.raw_idea || project.problem_statement || "");
     setUsers(project.target_users || "");
     setFeatures((project.analysis_data?.functional_requirements.map((x) => x.text) ?? []).join("\n"));
-    setResult(null); setError(null);
+    setResult(null); setSelectedRecommendations([]); setError(null);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -122,7 +161,35 @@ export function CompetitorsView({ projects, projectsLoading, initialRequest, onI
         <div className="grid gap-3 sm:grid-cols-2"><div><p className="mb-1 text-xs font-semibold text-ok">Strengths</p><ul className="list-disc space-y-1 pl-4">{c.strengths.map((x, i) => <li key={i}>{x}</li>)}</ul></div><div><p className="mb-1 text-xs font-semibold text-warn">Gaps / opportunities</p><ul className="list-disc space-y-1 pl-4">{c.weaknesses_or_gaps.map((x, i) => <li key={i}>{x}</li>)}</ul></div></div>
       </CardContent></Card>)}</div></section>
       {result.feature_comparisons?.length > 0 && <section className="space-y-3"><div><h3 className="text-lg font-semibold">Feature intelligence matrix</h3><p className="text-sm text-muted-foreground">Normalized capabilities compared against your project and discovered competitors. Unknown means the available evidence was insufficient.</p></div><div className="overflow-x-auto rounded-xl border"><table className="w-full min-w-[720px] border-collapse text-left text-sm"><thead className="bg-secondary/70"><tr><th className="p-3 font-semibold">Capability</th><th className="p-3 font-semibold">Your project</th>{result.competitors.map((c) => <th key={c.name} className="p-3 font-semibold">{c.name}</th>)}<th className="p-3 font-semibold">Opportunity</th></tr></thead><tbody>{result.feature_comparisons.map((row, i) => <tr key={row.feature + i} className="border-t"><td className="p-3 font-medium">{row.feature}</td><td className="p-3"><CoverageStatus status={row.project_status} /></td>{result.competitors.map((c) => { const coverage = row.competitor_coverage.find((x) => x.competitor_name.toLowerCase() === c.name.toLowerCase()); return <td key={c.name} className="p-3"><CoverageStatus status={coverage?.status ?? "unknown"} /><p className="mt-1 max-w-[220px] text-xs text-muted-foreground">{coverage?.evidence}</p></td>; })}<td className="max-w-[260px] p-3 text-muted-foreground">{row.opportunity}</td></tr>)}</tbody></table></div></section>}
-      <section className="space-y-3"><div className="flex items-center gap-2"><Lightbulb className="h-5 w-5 text-primary" /><h3 className="text-lg font-semibold">{mode === "client" ? "Features that differentiate the client solution" : "Features to explore for your idea"}</h3></div><p className="text-sm text-muted-foreground">Recommendations are based on your project and gathered competitor evidence. They are ideas to evaluate, not guaranteed market advantages.</p><div className="grid gap-3">{result.recommendations.map((x, i) => <Card key={x.name + i} className="rounded-[14px]"><CardContent className="space-y-3 p-5"><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{x.name}</h4><Badge variant={priorityVariant[x.priority]}>{priorityLabel[x.priority]}</Badge></div><p className="text-sm">{x.rationale}</p><div className="grid gap-3 sm:grid-cols-2"><div className="rounded-lg bg-secondary/70 p-3"><p className="mb-1 text-xs font-semibold">User value</p><p className="text-sm text-muted-foreground">{x.user_value}</p></div><div className="rounded-lg bg-secondary/70 p-3"><p className="mb-1 text-xs font-semibold">Competitive gap</p><p className="text-sm text-muted-foreground">{x.competitive_gap}</p></div></div><p className="text-sm text-muted-foreground"><strong className="text-foreground">Implementation idea:</strong> {x.implementation_hint}</p></CardContent></Card>)}</div></section>
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2"><Lightbulb className="h-5 w-5 text-primary" /><h3 className="text-lg font-semibold">{mode === "client" ? "Features that differentiate the client solution" : "Features to explore for your idea"}</h3></div>
+          <Button type="button" disabled={!selectedRecommendations.length || savingRecommendations} onClick={() => void saveSelectedRecommendations()}>
+            {savingRecommendations ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving to brief…</> : `Add ${selectedRecommendations.length || ""} selected to brief`}
+          </Button>
+        </div>
+        <p className="text-sm text-muted-foreground">Select the recommendations worth including. Only selected features will be added to your project brief.</p>
+        <div className="grid gap-3">{result.recommendations.map((x, i) => {
+          const selected = selectedRecommendations.includes(x.name);
+          return <Card key={x.name + i} className={selected ? "rounded-[14px] border-primary/50 bg-accent/20" : "rounded-[14px]"}>
+            <CardContent className="space-y-3 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-3">
+                  <input type="checkbox" checked={selected} onChange={() => toggleRecommendation(x.name)} aria-label={`Select ${x.name}`} className="h-4 w-4 accent-primary" />
+                  <h4 className="font-semibold">{x.name}</h4>
+                </div>
+                <Badge variant={priorityVariant[x.priority]}>{priorityLabel[x.priority]}</Badge>
+              </div>
+              <p className="text-sm">{x.rationale}</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-lg bg-secondary/70 p-3"><p className="mb-1 text-xs font-semibold">User value</p><p className="text-sm text-muted-foreground">{x.user_value}</p></div>
+                <div className="rounded-lg bg-secondary/70 p-3"><p className="mb-1 text-xs font-semibold">Competitive gap</p><p className="text-sm text-muted-foreground">{x.competitive_gap}</p></div>
+              </div>
+              <p className="text-sm text-muted-foreground"><strong className="text-foreground">Implementation idea:</strong> {x.implementation_hint}</p>
+            </CardContent>
+          </Card>;
+        })}</div>
+      </section>
       {result.comparison_dimensions.length > 0 && <Card className="rounded-[14px]"><CardHeader><CardTitle>What to compare</CardTitle><CardDescription>Dimensions for a side-by-side product review.</CardDescription></CardHeader><CardContent className="flex flex-wrap gap-2">{result.comparison_dimensions.map((x, i) => <Badge variant="outline" key={i}>{x}</Badge>)}</CardContent></Card>}
       <Card className="rounded-[14px]"><CardHeader><CardTitle>Research sources</CardTitle><CardDescription>References used for this competitor scan. Verify important claims against the source.</CardDescription></CardHeader><CardContent className="space-y-2">{result.sources.map((s) => <a key={s.url} href={s.url} target="_blank" rel="noreferrer" className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm hover:bg-secondary"><span className="min-w-0 truncate">{s.title}</span><ExternalLink className="h-4 w-4 shrink-0 text-primary" /></a>)}{result.research_limitations.map((x, i) => <p key={i} className="text-xs text-muted-foreground">Research limitation: {x}</p>)}</CardContent></Card>
     </div>}

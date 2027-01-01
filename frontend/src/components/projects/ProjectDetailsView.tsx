@@ -614,7 +614,30 @@ export function ProjectDetailsView({
       {/* TAB 2: Documents & AI */}
       {activeTab === "documents" && (
         <div className="v2-rise">
-          <DocumentUploadCard />
+          <DocumentUploadCard
+            onAnalysisComplete={async (analysis, sourceText) => {
+              const updated = await onUpdateProject(project.id, {
+                raw_idea: sourceText,
+                problem_statement: analysis.core_problem
+                  .map((point) => point.text)
+                  .join("\n")
+                  .slice(0, 5000) || null,
+                target_users: analysis.stakeholders
+                  .map((point) => point.text)
+                  .join("\n")
+                  .slice(0, 2000) || null,
+                objectives: analysis.objectives.map((point) => point.text),
+                constraints: [
+                  ...analysis.technical_constraints,
+                  ...analysis.non_functional_requirements,
+                ].map((point) => point.text),
+                analysis_data: analysis,
+                status: "intake_complete",
+              });
+              onProjectUpdated(updated);
+              setActionNotice("Document analysed and this brief was updated.");
+            }}
+          />
         </div>
       )}
 

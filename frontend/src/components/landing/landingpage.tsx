@@ -17,7 +17,7 @@ interface LandingPageProps {
     sourceText: string,
     mode: IntakeMode,
     filename: string | null,
-  ) => void;
+  ) => Promise<void>;
   onResearch: (request: CompetitorAnalysisRequest) => void;
 }
 
@@ -180,7 +180,7 @@ export function LandingPage({ onAnalysisComplete, onResearch }: LandingPageProps
 
       setStatus("Preparing your brief...");
 
-      onAnalysisComplete(
+      await onAnalysisComplete(
         analysis,
         documentText,
         mode,
@@ -437,7 +437,7 @@ export function LandingPage({ onAnalysisComplete, onResearch }: LandingPageProps
                   setDragging(false);
                   handleFile(event.dataTransfer.files?.[0]);
                 }}
-                className={`rounded-2xl border border-dashed p-5 transition sm:p-6 ${
+                className={`hidden rounded-2xl border border-dashed p-5 transition sm:p-6 ${
                   dragging
                     ? "border-primary bg-accent"
                     : "border-border bg-background/70 hover:border-primary/50"
