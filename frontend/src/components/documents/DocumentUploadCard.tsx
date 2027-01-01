@@ -14,7 +14,6 @@ import {
   Loader2,
   RotateCcw,
   ShieldCheck,
-  Search,
   UploadCloud,
   Sparkles,
 } from "lucide-react";
