@@ -28,7 +28,7 @@ class Settings(BaseSettings):
 
     # Server-side AI and web-search credentials. Never expose these to the frontend.
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     tavily_api_key: str | None = None
 
     @property
