@@ -245,7 +245,7 @@ export function LandingPage({ onAnalysisComplete, onResearch }: LandingPageProps
             structured project brief.
           </p>
 
-          <div className="mt-10 flex justify-center">
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
             <div className="inline-flex rounded-full border border-border bg-card p-1 shadow-sm">
               <button
                 type="button"
@@ -271,6 +271,15 @@ export function LandingPage({ onAnalysisComplete, onResearch }: LandingPageProps
                 Personal idea
               </button>
             </div>
+            <button
+              type="button"
+              onClick={() => void handleResearch()}
+              disabled={loading || (!prompt.trim() && !file)}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-primary/30 bg-accent px-5 py-2.5 text-sm font-bold text-primary transition hover:border-primary hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {mode === "client" ? "Compare with competitors" : "Explore this idea online"}
+              <span>↗</span>
+            </button>
           </div>
 
           <section className="mt-5 overflow-visible rounded-[22px] border border-border bg-card shadow-[var(--shadow-card)]">
@@ -558,15 +567,6 @@ export function LandingPage({ onAnalysisComplete, onResearch }: LandingPageProps
                         <span>→</span>
                       </>
                     )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void handleResearch()}
-                    disabled={loading || (!prompt.trim() && !file)}
-                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-primary/30 bg-accent px-5 py-3 text-sm font-bold text-primary transition hover:border-primary hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {mode === "client" ? "Compare with competitors" : "Explore this idea online"}
-                    <span>↗</span>
                   </button>
                 </div>
               </div>
