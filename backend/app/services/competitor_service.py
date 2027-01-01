@@ -25,6 +25,7 @@ Description: {project_description}
 Target users: {target_users}
 Current features: {current_features}
 Market / region: {region}
+Research mode: {mode}
 
 Research instructions:
 - Find 3 to 5 genuinely relevant competing applications. Prefer direct competitors.
@@ -33,8 +34,10 @@ Research instructions:
 - Prefer official product pages for feature claims. If a weakness is not supported
   by evidence, describe it as an opportunity or unknown, not as a proven weakness.
 - Distinguish direct competitors from adjacent alternatives in the description.
-- Compare what the project already has with what competitors offer.
-- Recommend 5 to 8 specific features that could differentiate this project.
+- If mode is "client": focus on direct competitors serving the same client use case. Compare each competitor against the client's stated requirements and current features. For each competitor, identify matches_client (capabilities the client already has), client_gaps (useful capabilities the client lacks), and differentiation_opportunities (ways the client's solution could be meaningfully different). Do not claim the client has a feature unless the supplied brief supports it.
+- If mode is "personal": research the idea's product space broadly, including direct competitors, adjacent products, open-source tools and emerging approaches. Explain what the user can learn from each product and how to adapt those ideas; do not frame the personal idea as an existing client's requirements.
+- For every competitor, return 2 to 5 specific feature_inspirations: useful capabilities or product patterns worth learning from, with a short explanation of the user problem each solves.
+- Recommend 5 to 8 specific features that could improve or differentiate this project.
 - Recommendations must solve a real user problem or address a meaningful competitive gap.
 - Avoid generic recommendations such as "make the UI better" unless made specific.
 - For every recommendation explain user value, competitive gap, rationale and a practical
@@ -53,7 +56,11 @@ Research instructions:
       "strengths": ["string"],
       "weaknesses_or_gaps": ["string"],
       "notable_features": ["string"],
-      "source_urls": ["https://..."]
+      "source_urls": ["https://..."],
+      "feature_inspirations": ["string"],
+      "matches_client": ["string"],
+      "client_gaps": ["string"],
+      "differentiation_opportunities": ["string"]
     }
   ],
   "comparison_dimensions": ["string"],
@@ -126,6 +133,7 @@ def analyze_competitors(request: CompetitorAnalysisRequest) -> CompetitorAnalysi
         "{target_users}": request.target_users or "Not specified",
         "{current_features}": ", ".join(request.current_features) or "Not specified",
         "{region}": request.region or "Global",
+        "{mode}": request.mode,
     }.items():
         prompt = prompt.replace(placeholder, value)
 
