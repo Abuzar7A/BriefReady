@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ExternalLink, Lightbulb, Loader2, Search, ShieldAlert, Sparkles, Target } from "lucide-react";
+import { ExternalLink, Eye, FileText, Lightbulb, Loader2, Search, ShieldAlert, Sparkles, Target } from "lucide-react";
 import { analyzeCompetitors } from "@/api/competitors";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +34,8 @@ export function CompetitorsView({ projects, projectsLoading, initialRequest, ini
   const handledInitialRequest = useRef<CompetitorAnalysisRequest | null>(null);
   const [selectedRecommendations, setSelectedRecommendations] = useState<string[]>([]);
   const [savingRecommendations, setSavingRecommendations] = useState(false);
+  const [showSavedBrief, setShowSavedBrief] = useState(false);
+  const selectedProject = projects.find((project) => project.id === selectedId) ?? null;
 
   function toggleRecommendation(name: string) {
     setSelectedRecommendations((current) =>
@@ -100,7 +102,7 @@ export function CompetitorsView({ projects, projectsLoading, initialRequest, ini
     setDescription(project.raw_idea || project.problem_statement || "");
     setUsers(project.target_users || "");
     setFeatures((project.analysis_data?.functional_requirements.map((x) => x.text) ?? []).join("\n"));
-    setResult(null); setSelectedRecommendations([]); setError(null);
+    setResult(null); setSelectedRecommendations([]); setError(null); setShowSavedBrief(false);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -131,8 +133,9 @@ export function CompetitorsView({ projects, projectsLoading, initialRequest, ini
           <button type="button" onClick={() => setMode("client")} className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${mode === "client" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Client project comparison</button>
           <button type="button" onClick={() => setMode("personal")} className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${mode === "personal" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Personal idea exploration</button>
         </div>
-        {projects.length > 0 && <div className="space-y-1.5"><label htmlFor="competitor-project" className="text-sm font-medium">Load a saved project (optional)</label><select id="competitor-project" value={selectedId} onChange={(e) => loadProject(e.target.value)} disabled={loading || projectsLoading} className="h-10 w-full rounded-lg border border-input bg-white px-3 text-sm"><option value="">Enter a project manually</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select></div>}
+        {projects.length > 0 && <div className="space-y-2"><div className="space-y-1.5"><label htmlFor="competitor-project" className="text-sm font-medium">Choose an existing brief</label><select id="competitor-project" value={selectedId} onChange={(e) => loadProject(e.target.value)} disabled={loading || projectsLoading} className="h-10 w-full rounded-lg border border-input bg-white px-3 text-sm"><option value="">Start with a new project</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select></div>{selectedProject && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-secondary/30 px-3 py-2"><span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"><FileText className="h-4 w-4 shrink-0" /><span className="truncate">Using saved brief: <strong className="text-foreground">{selectedProject.title}</strong></span></span><Button type="button" size="sm" variant="outline" onClick={() => setShowSavedBrief((open) => !open)} disabled={loading}><Eye className="h-3.5 w-3.5" />{showSavedBrief ? "Hide brief" : "View brief"}</Button></div>}</div>}
         {projectsLoading && <p className="text-xs text-muted-foreground">Loading saved briefs…</p>}
+        {showSavedBrief && selectedProject && <Card className="rounded-xl border-primary/20"><CardHeader className="pb-3"><CardTitle className="text-base">Saved brief preview</CardTitle><CardDescription>Review the original brief and its saved requirements. No re-upload needed.</CardDescription></CardHeader><CardContent className="space-y-4 text-sm"><div><p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Original brief</p><p className="whitespace-pre-wrap leading-relaxed">{selectedProject.raw_idea || "No original brief text was saved."}</p></div><div className="grid gap-3 sm:grid-cols-2"><div><p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Problem statement</p><p className="whitespace-pre-wrap text-muted-foreground">{selectedProject.problem_statement || "Not provided."}</p></div><div><p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Target users</p><p className="whitespace-pre-wrap text-muted-foreground">{selectedProject.target_users || "Not specified."}</p></div></div>{selectedProject.objectives.length > 0 && <div><p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Objectives</p><ul className="list-disc space-y-1 pl-5">{selectedProject.objectives.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}{selectedProject.analysis_data?.functional_requirements.length ? <div><p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Functional requirements</p><ul className="list-disc space-y-1 pl-5">{selectedProject.analysis_data.functional_requirements.map((item, index) => <li key={index}>{item.text}</li>)}</ul></div> : null}{selectedProject.constraints.length > 0 && <div><p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Constraints</p><ul className="list-disc space-y-1 pl-5">{selectedProject.constraints.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}</CardContent></Card>}
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5"><label htmlFor="competitor-name" className="text-sm font-medium">Project name</label><Input id="competitor-name" required minLength={2} maxLength={160} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Smart Campus Assistant" disabled={loading} /></div>
           <div className="space-y-1.5"><label htmlFor="competitor-region" className="text-sm font-medium">Target market / region</label><Input id="competitor-region" maxLength={100} value={region} onChange={(e) => setRegion(e.target.value)} placeholder="Global, India, US…" disabled={loading} /></div>
