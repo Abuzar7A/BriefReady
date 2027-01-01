@@ -23,8 +23,6 @@ import {
   AlertTitle,
 } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { DocumentUploadCard } from "@/components/documents/DocumentUploadCard";
-import type { CompetitorAnalysisRequest } from "@/types/competitor";
 import { cn, formatRelativeDate } from "@/lib/utils";
 import type {
   DocumentAnalysis,
@@ -49,13 +47,7 @@ interface DashboardViewProps {
   onCreateProject: () => void;
   onBrowseProjects: () => void;
   onOpenProject: (project: ProjectRead) => void;
-  onAnalysisComplete: (
-    analysis: DocumentAnalysis,
-    sourceText: string,
-    mode: "client" | "personal",
-    filename: string | null,
-  ) => Promise<void>;
-  onResearch: (request: CompetitorAnalysisRequest) => void;
+  onOpenDocuments: () => void;
 }
 
 function getReadinessMeta(score: number) {
@@ -98,8 +90,7 @@ export function DashboardView({
   onCreateProject,
   onBrowseProjects,
   onOpenProject,
-  onAnalysisComplete,
-  onResearch,
+  onOpenDocuments,
 }: DashboardViewProps) {
   const draftCount = projects.filter(
     (project) => project.status === "draft",
@@ -212,22 +203,23 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* Document upload and AI analysis */}
-      <section className="space-y-3">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight">
-            Add project requirements
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Upload a PDF or DOCX specification and let AI turn it into
-            structured project requirements.
-          </p>
+      {/* Intake workspace shortcut */}
+      <section className="v2-card flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="flex items-start gap-4">
+          <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-accent text-primary">
+            <FileText className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight">Start with a document or project idea</h2>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+              Add a PDF, DOCX or pasted text. Review the extracted content, run Gemini analysis and discover competitors together in one workspace.
+            </p>
+          </div>
         </div>
-
-        <DocumentUploadCard
-          onAnalysisComplete={onAnalysisComplete}
-          onResearch={onResearch}
-        />
+        <Button type="button" onClick={onOpenDocuments} className="shrink-0 rounded-xl">
+          Open Documents
+          <ArrowRight className="h-4 w-4" />
+        </Button>
       </section>
 
       {/* Project loading error */}
