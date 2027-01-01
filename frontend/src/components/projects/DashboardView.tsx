@@ -25,7 +25,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { cn, formatRelativeDate } from "@/lib/utils";
 import type {
-  DocumentAnalysis,
   HealthResponse,
   ProjectRead,
 } from "@/types/project";
