@@ -355,7 +355,7 @@ export default function App() {
         status: "intake_complete",
       };
 
-      // Save to backend before navigating to the results page.
+      // Save the analysis, but keep the user in the intake workspace so they can decide whether to research competitors next.
       const created = await createProject(payload);
 
       setSelectedProject(created);
@@ -367,7 +367,7 @@ export default function App() {
       await loadWorkspaceProjects();
       setProjectsRefreshToken((token) => token + 1);
 
-      window.location.hash = "#/analysis";
+      setGlobalNotice("Gemini analysis saved to your brief. You can now choose whether to analyse competitors online.");
     },
     [loadWorkspaceProjects],
   );
