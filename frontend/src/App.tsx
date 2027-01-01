@@ -113,12 +113,11 @@ export default function App() {
   );
 
   // Landing and analysis state
-  const [currentAnalysis, setCurrentAnalysis] =
-    useState<DocumentAnalysis | null>(null);
+  const [currentAnalysis] = useState<DocumentAnalysis | null>(null);
 
-  const [analysisSourceText, setAnalysisSourceText] = useState("");
-  const [analysisMode, setAnalysisMode] = useState<IntakeMode>("client");
-  const [analysisFilename, setAnalysisFilename] = useState<string | null>(null);
+  const [analysisSourceText] = useState("");
+  const [analysisMode] = useState<IntakeMode>("client");
+  const [analysisFilename] = useState<string | null>(null);
   const [competitorInitialRequest, setCompetitorInitialRequest] = useState<CompetitorAnalysisRequest | null>(null);
   const [pendingIntake, setPendingIntake] = useState<{ text: string; file: File | null; mode: IntakeMode } | null>(null);
 
