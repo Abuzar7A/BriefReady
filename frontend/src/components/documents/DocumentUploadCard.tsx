@@ -212,20 +212,33 @@ export function DocumentUploadCard({
       if (onAnalysisComplete) {
         setAnalyzing(true);
         try {
-          const response = await analyzeDocument(extracted.extracted_text);
-          setAnalysis(response);
-          await onAnalysisComplete(
-            response,
-            extracted.extracted_text,
-            researchMode,
-            extracted.filename,
-          );
-        } catch (err) {
-          setAnalysisError(
-            err instanceof Error
-              ? err.message
-              : "The document was extracted, but its brief could not be generated.",
-          );
+          let response: DocumentAnalysis;
+          try {
+            response = await analyzeDocument(extracted.extracted_text);
+            setAnalysis(response);
+          } catch (err) {
+            setAnalysisError(
+              err instanceof Error
+                ? err.message
+                : "The document was extracted, but AI analysis failed.",
+            );
+            return;
+          }
+
+          try {
+            await onAnalysisComplete(
+              response,
+              extracted.extracted_text,
+              researchMode,
+              extracted.filename,
+            );
+          } catch (err) {
+            setSaveError(
+              err instanceof Error
+                ? err.message
+                : "Analysis completed, but the brief could not be saved.",
+            );
+          }
         } finally {
           setAnalyzing(false);
         }
