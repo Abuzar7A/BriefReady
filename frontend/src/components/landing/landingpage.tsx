@@ -16,8 +16,6 @@ export function LandingPage({ onOpenIntake }: LandingPageProps) {
   const [prompt, setPrompt] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [menu, setMenu] = useState<SourceMenu>(null);
   const [textSource, setTextSource] = useState<TextSource>("general");
@@ -206,7 +204,7 @@ export function LandingPage({ onOpenIntake }: LandingPageProps) {
                   setPrompt(event.target.value);
                   setError("");
                 }}
-                disabled={loading}
+                
                 rows={6}
                 placeholder={placeholder}
                 className="min-h-[180px] w-full resize-y border-0 bg-transparent text-[15px] leading-7 text-foreground outline-none placeholder:text-muted-foreground/60 focus:ring-0 disabled:opacity-60"
@@ -234,7 +232,7 @@ export function LandingPage({ onOpenIntake }: LandingPageProps) {
                   <div className="relative">
                     <button
                       type="button"
-                      disabled={loading}
+                      
                       onClick={() =>
                         setMenu(menu === "text" ? null : "text")
                       }
@@ -363,7 +361,7 @@ export function LandingPage({ onOpenIntake }: LandingPageProps) {
                     {file && (
                       <button
                         type="button"
-                        disabled={loading}
+                        
                         onClick={() => setFile(null)}
                         className="rounded-full px-3 py-2 text-xs font-semibold text-destructive hover:bg-miss-bg"
                       >
@@ -373,7 +371,7 @@ export function LandingPage({ onOpenIntake }: LandingPageProps) {
 
                     <button
                       type="button"
-                      disabled={loading}
+                      
                       onClick={() =>
                         setMenu(menu === "document" ? null : "document")
                       }
@@ -451,30 +449,15 @@ export function LandingPage({ onOpenIntake }: LandingPageProps) {
                   <button
                     type="button"
                     onClick={handleSubmit}
-                    disabled={loading || (!prompt.trim() && !file)}
+                    disabled={!prompt.trim() && !file}
                     className="inline-flex min-h-12 items-center justify-center gap-3 rounded-full bg-primary px-7 py-3 text-sm font-bold text-primary-foreground shadow-[var(--shadow-key-primary)] transition hover:bg-[var(--primary-hover)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {loading ? (
-                      <>
-                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                        Opening intake...
-                      </>
-                    ) : (
-                      <>
-                        Create my brief
-                        <span>→</span>
-                      </>
-                    )}
+                    Review your input →
                   </button>
                 </div>
               </div>
 
-              {loading && (
-                <div className="mt-5 flex items-center gap-3 rounded-xl border border-primary/15 bg-accent px-4 py-3 text-sm font-medium text-accent-foreground">
-                  <span className="h-2 w-2 animate-pulse rounded-full bg-primary" />
-                  {status || "Working on your brief..."}
-                </div>
-              )}
+}
 
               {error && (
                 <div
