@@ -73,6 +73,16 @@ def test_extract_json_accepts_plain_and_fenced_json():
         "```json\n" + json.dumps(expected) + "\n```"
     ) == expected
 
+def test_extract_json_accepts_short_text_around_json():
+    expected = {"hello": "world"}
+    response = "Here is the analysis:\n" + json.dumps(expected) + "\nHope this helps."
+    assert competitor_service._extract_json(response) == expected
+
+
+def test_extract_json_reports_incomplete_json():
+    with pytest.raises(RuntimeError, match="malformed or incomplete"):
+        competitor_service._extract_json('{"hello": "world"')
+
 
 def test_analyze_competitors_uses_tavily_then_gemini(monkeypatch, research_request):
     sources = [{"title": "Example App features", "url": "https://example.com/features"}]
