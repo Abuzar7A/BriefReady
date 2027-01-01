@@ -18,7 +18,7 @@ class CompetitorAnalysisRequest(BaseModel):
 
 
 class CompetitorSource(BaseModel):
-    """A source returned by Google Search grounding."""
+    """A source returned by Tavily web search."""
 
     title: str
     url: str
