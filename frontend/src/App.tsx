@@ -407,7 +407,7 @@ export default function App() {
   if (route.view === "analysis") {
     if (!currentAnalysis) {
       return (
-        <LandingPage onAnalysisComplete={handleAnalysisComplete} />
+        <LandingPage onAnalysisComplete={handleAnalysisComplete} onResearch={handleCompetitorResearch} />
       );
     }
 
