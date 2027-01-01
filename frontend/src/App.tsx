@@ -120,6 +120,7 @@ export default function App() {
   const [analysisMode, setAnalysisMode] = useState<IntakeMode>("client");
   const [analysisFilename, setAnalysisFilename] = useState<string | null>(null);
   const [competitorInitialRequest, setCompetitorInitialRequest] = useState<CompetitorAnalysisRequest | null>(null);
+  const [showCompetitorPanel, setShowCompetitorPanel] = useState(false);
   const [pendingIntake, setPendingIntake] = useState<{ text: string; file: File | null; mode: IntakeMode } | null>(null);
 
   // Workspace UI state
@@ -163,6 +164,8 @@ export default function App() {
 
   const handleOpenIntake = useCallback((text: string, file: File | null, mode: IntakeMode) => {
     setPendingIntake({ text, file, mode });
+    setCompetitorInitialRequest(null);
+    setShowCompetitorPanel(false);
     setGlobalNotice(null);
     navigate("documents");
   }, [navigate]);
@@ -173,8 +176,8 @@ export default function App() {
 
   const handleCompetitorResearch = useCallback((request: CompetitorAnalysisRequest) => {
     setCompetitorInitialRequest(request);
-    navigate("competitors");
-  }, [navigate]);
+    setShowCompetitorPanel(true);
+  }, []);
 
   const handleInitialResearchConsumed = useCallback(() => {
     setCompetitorInitialRequest(null);
@@ -278,9 +281,9 @@ export default function App() {
       await loadWorkspaceProjects();
       setProjectsRefreshToken((token) => token + 1);
       setGlobalNotice(`Saved ${recommendations.length} selected feature(s) to "${saved.title}".`);
-      navigate("details", saved.id);
+      setSelectedProject(saved);
     },
-    [loadWorkspaceProjects, navigate],
+    [loadWorkspaceProjects],
   );
 
   useEffect(() => {
@@ -556,9 +559,11 @@ export default function App() {
                 setGlobalNotice(null);
                 navigate("projects");
               }}
+              onOpenDocuments={() => {
+                setGlobalNotice(null);
+                navigate("documents");
+              }}
               onOpenProject={handleOpenProject}
-              onAnalysisComplete={handleAnalysisComplete}
-              onResearch={handleCompetitorResearch}
             />
           )}
 
@@ -611,6 +616,19 @@ export default function App() {
                 onAnalysisComplete={handleAnalysisComplete}
                 onResearch={handleCompetitorResearch}
               />
+
+              {showCompetitorPanel && (
+                <section className="v2-rise border-t border-border pt-7">
+                  <CompetitorsView
+                    projects={projects}
+                    projectsLoading={projectsLoading}
+                    initialRequest={competitorInitialRequest}
+                    initialProjectId={selectedProject?.id ?? null}
+                    onInitialRequestConsumed={handleInitialResearchConsumed}
+                    onSaveRecommendations={handleSaveRecommendations}
+                  />
+                </section>
+              )}
             </div>
           )}
 
