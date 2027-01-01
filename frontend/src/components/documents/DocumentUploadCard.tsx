@@ -696,7 +696,7 @@ export function DocumentUploadCard({
                     onClick={handleResearch}
                   >
                     <Search className="h-4 w-4" />
-                    {researchMode === "client" ? "Find competitors online" : "Explore similar ideas online"}
+                    {researchMode === "client" ? "Continue to competitor research" : "Explore similar ideas online"}
                   </Button>
                 )}
 

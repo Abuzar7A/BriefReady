@@ -120,13 +120,13 @@ export function CompetitorsView({ projects, projectsLoading, initialRequest, ini
     } finally { setLoading(false); }
   }
 
-  return <div className="v2-rise space-y-6">
+  return <div className="v2-rise flex flex-col gap-6">
     <header className="space-y-2">
       <div className="flex items-center gap-2"><div className="grid h-10 w-10 place-items-center rounded-xl bg-accent text-primary"><Target className="h-5 w-5" /></div><Badge variant="accent">AI market research</Badge></div>
       <h2 className="text-[26px] font-bold tracking-tight">Competitor intelligence</h2>
       <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">Choose client comparison to measure a solution against direct competitors, or explore a personal idea to discover related products and feature inspiration.</p>
     </header>
-    <Card className="v2-card rounded-[16px]">
+    <Card className="v2-card order-2 rounded-[16px]">
       <CardHeader><CardTitle>Research your idea</CardTitle><CardDescription>Load a saved brief or enter a project manually. Gemini researches online sources for this analysis.</CardDescription></CardHeader>
       <CardContent><form onSubmit={(e) => void submit(e)} className="space-y-4">
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-secondary/60 p-1">
@@ -150,7 +150,7 @@ export function CompetitorsView({ projects, projectsLoading, initialRequest, ini
         {loading && <p className="text-xs text-muted-foreground">Online research may take up to a minute. Keep this page open while sources are collected and compared.</p>}
       </form></CardContent>
     </Card>
-    {result && <div className="space-y-6">
+    {result && <div className="order-1 space-y-6">
       <Card className="rounded-[16px] border-primary/20 bg-accent/30"><CardHeader><div className="flex items-center gap-2 text-primary"><Sparkles className="h-4 w-4" /><span className="text-xs font-semibold uppercase tracking-wide">Market overview</span></div><CardTitle>{result.project_name}</CardTitle><CardDescription>{result.market_summary}</CardDescription></CardHeader><CardContent className="flex flex-wrap gap-2 text-xs text-muted-foreground"><Badge variant="secondary">{result.competitors.length} competitors found</Badge><Badge variant="secondary">{result.recommendations.length} feature ideas</Badge><span>Researched {new Date(result.researched_at).toLocaleString()}</span></CardContent></Card>
       <section className="space-y-3"><h3 className="text-lg font-semibold">{mode === "client" ? "Direct competitors & client comparison" : "Related products & inspiration"}</h3><div className="grid gap-3 lg:grid-cols-2">{result.competitors.map((c) => <Card key={c.name} className="rounded-[14px]"><CardHeader><div className="flex items-start justify-between gap-3"><div><CardTitle>{c.name}</CardTitle><CardDescription className="mt-1">{c.description}</CardDescription></div>{c.website && <a href={c.website} target="_blank" rel="noreferrer" aria-label={"Visit " + c.name} className="text-primary"><ExternalLink className="h-4 w-4" /></a>}</div></CardHeader><CardContent className="space-y-3 text-sm">
         <div className="rounded-lg bg-secondary/60 p-3"><p className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Pricing intelligence</p><p className="font-medium">{c.pricing_summary || "Not publicly verified"}</p><p className="mt-1 text-xs text-muted-foreground">Model: {c.pricing_model || "Unknown"}{c.pricing_source_url ? <> · <a className="text-primary underline" href={c.pricing_source_url} target="_blank" rel="noreferrer">Pricing source</a></> : ""}</p></div>

@@ -120,7 +120,6 @@ export default function App() {
   const [analysisMode, setAnalysisMode] = useState<IntakeMode>("client");
   const [analysisFilename, setAnalysisFilename] = useState<string | null>(null);
   const [competitorInitialRequest, setCompetitorInitialRequest] = useState<CompetitorAnalysisRequest | null>(null);
-  const [showCompetitorPanel, setShowCompetitorPanel] = useState(false);
   const [pendingIntake, setPendingIntake] = useState<{ text: string; file: File | null; mode: IntakeMode } | null>(null);
 
   // Workspace UI state
@@ -165,7 +164,6 @@ export default function App() {
   const handleOpenIntake = useCallback((text: string, file: File | null, mode: IntakeMode) => {
     setPendingIntake({ text, file, mode });
     setCompetitorInitialRequest(null);
-    setShowCompetitorPanel(false);
     setGlobalNotice(null);
     navigate("documents");
   }, [navigate]);
@@ -176,8 +174,9 @@ export default function App() {
 
   const handleCompetitorResearch = useCallback((request: CompetitorAnalysisRequest) => {
     setCompetitorInitialRequest(request);
-    setShowCompetitorPanel(true);
-  }, []);
+    setGlobalNotice(null);
+    navigate("competitors");
+  }, [navigate]);
 
   const handleInitialResearchConsumed = useCallback(() => {
     setCompetitorInitialRequest(null);
@@ -602,7 +601,7 @@ export default function App() {
                 </h2>
 
                 <p className="text-[13px] text-muted-foreground">
-                  Upload a PDF or DOCX, or paste project text. Review the extracted content, analyse it with Gemini and find competitors without leaving this page.
+                  Upload a PDF or DOCX, or paste project text. Review the extracted content and analyse it with Gemini. Run competitor research in its own workspace.
                 </p>
               </div>
 
@@ -615,18 +614,6 @@ export default function App() {
                 onResearch={handleCompetitorResearch}
               />
 
-              {showCompetitorPanel && (
-                <section className="v2-rise border-t border-border pt-7">
-                  <CompetitorsView
-                    projects={projects}
-                    projectsLoading={projectsLoading}
-                    initialRequest={competitorInitialRequest}
-                    initialProjectId={selectedProject?.id ?? null}
-                    onInitialRequestConsumed={handleInitialResearchConsumed}
-                    onSaveRecommendations={handleSaveRecommendations}
-                  />
-                </section>
-              )}
             </div>
           )}
 
