@@ -418,8 +418,9 @@ export default function App() {
         mode={analysisMode}
         filename={analysisFilename}
         onBack={() => {
-          window.location.hash = "#/";
+          window.location.hash = "#/documents";
         }}
+        onFindCompetitors={handleFindCompetitors}
         onOpenWorkspace={() => {
           navigate("dashboard");
         }}
