@@ -24,7 +24,7 @@ Google Search grounding is not used. This keeps web discovery independent from G
 
 Configure both credentials only in the backend environment:
 - `GEMINI_API_KEY`
-- `GEMINI_MODEL` (for example, `gemini-2.5-flash`; use a model ID supported by your Google AI Studio project)
+- `GEMINI_MODEL` (recommended cost-sensitive default: `gemini-3.5-flash-lite`; confirm availability for your project in Google AI Studio)
 - `TAVILY_API_KEY`
 
 Never place either provider key in frontend environment variables or commit real keys to Git.
