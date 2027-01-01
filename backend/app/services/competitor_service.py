@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 import httpx
+from google.genai import types
 from pydantic import ValidationError
 
 from app.ai.gemini_client import get_gemini_client
@@ -220,11 +221,11 @@ def analyze_competitors(request: CompetitorAnalysisRequest) -> CompetitorAnalysi
     response = client.models.generate_content(
         model=settings.gemini_model,
         contents=prompt,
-        config={
-            "temperature": 0.2,
-            "max_output_tokens": 5000,
-            "response_mime_type": "application/json",
-        },
+        config=types.GenerateContentConfig(
+            temperature=0.2,
+            max_output_tokens=5000,
+            response_mime_type="application/json",
+        ),
     )
 
     if not response.text:
