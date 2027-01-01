@@ -23,13 +23,13 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
-    # Primary target is PostgreSQL (postgresql+psycopg://...); defaults to local SQLite
-    # only when DATABASE_URL is not configured so local dev starts cleanly.
+    # Primary target is PostgreSQL; defaults to local SQLite for development/testing.
     database_url: str = "sqlite:///./briefready_dev.db"
 
-    # Server-side AI credentials (Phase 3+). Never exposed to frontend responses.
+    # Server-side AI and web-search credentials. Never expose these to the frontend.
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-4-hydrogen"
+    gemini_model: str = "gemini-3.5-flash-lite"
+    tavily_api_key: str | None = None
 
     @property
     def cors_origins_list(self) -> list[str]:

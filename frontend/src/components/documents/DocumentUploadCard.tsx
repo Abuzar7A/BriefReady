@@ -42,6 +42,8 @@ import {
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 
+import type { CompetitorAnalysisRequest } from "@/types/competitor";
+
 import type {
   DocumentAnalysis,
   DocumentExtractionResponse,
@@ -58,6 +60,7 @@ interface DocumentUploadCardProps {
     mode: "client" | "personal",
     filename: string | null,
   ) => Promise<void>;
+  onResearch?: (request: CompetitorAnalysisRequest) => void;
 }
 
 function formatFileSize(bytes: number): string {
@@ -127,6 +130,7 @@ function AnalysisSection({
 
 export function DocumentUploadCard({
   onAnalysisComplete,
+  onResearch,
 }: DocumentUploadCardProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -149,6 +153,7 @@ export function DocumentUploadCard({
     useState<string | null>(null);
 
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [researchMode, setResearchMode] = useState<"client" | "personal">("client");
 
   const validateClientFile = (file: File): string | null => {
     const lowerName = file.name.toLowerCase();
@@ -285,6 +290,20 @@ export function DocumentUploadCard({
     }
   };
 
+  const handleResearch = () => {
+    if (!result?.extracted_text || !onResearch) return;
+    const firstLine = result.extracted_text.split(/\r?\n/).find((line) => line.trim().length >= 3)?.trim();
+    const filenameTitle = result.filename.replace(/\.[^/.]+$/, "").trim();
+    onResearch({
+      project_name: (filenameTitle || firstLine || (researchMode === "client" ? "Client project" : "Personal idea")).slice(0, 160),
+      mode: researchMode,
+      project_description: result.extracted_text.trim().slice(0, 12000),
+      target_users: null,
+      current_features: [],
+      region: "Global",
+    });
+  };
+
   const handleAnalyze = async () => {
     if (!result?.extracted_text || analyzing) return;
 
@@ -303,7 +322,7 @@ export function DocumentUploadCard({
           await onAnalysisComplete(
             response,
             result.extracted_text,
-            "client",
+            researchMode,
             result.filename,
           );
         } catch (err) {
@@ -368,9 +387,13 @@ export function DocumentUploadCard({
               </CardTitle>
 
               <CardDescription className="mt-1.5">
-                Upload a project specification, RFP, or client brief
-                to extract and analyze its contents using AI.
+                Upload a project specification, RFP, or personal idea document
+                to extract, analyse and research its contents.
               </CardDescription>
+              <div className="mt-3 inline-flex rounded-full border border-border bg-background p-1">
+                <button type="button" onClick={() => setResearchMode("client")} className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${researchMode === "client" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>Client project</button>
+                <button type="button" onClick={() => setResearchMode("personal")} className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${researchMode === "personal" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>Personal idea</button>
+              </div>
             </div>
 
             {(selectedFile || result || error) && !uploading && (
@@ -573,6 +596,18 @@ export function DocumentUploadCard({
                     </>
                   )}
                 </Button>
+                {onResearch && (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    className="mt-2 w-full"
+                    disabled={analyzing || uploading || !result.extracted_text.trim()}
+                    onClick={handleResearch}
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    {researchMode === "client" ? "Compare with competitors" : "Explore this idea online"}
+                  </Button>
+                )}
 
                 <p className="mt-2 text-center text-xs text-muted-foreground">
                   Gemini identifies requirements, objectives, risks,

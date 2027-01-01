@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DocumentUploadCard } from "@/components/documents/DocumentUploadCard";
+import type { CompetitorAnalysisRequest } from "@/types/competitor";
 import { cn, formatRelativeDate } from "@/lib/utils";
 import type {
   DocumentAnalysis,
@@ -54,6 +55,7 @@ interface DashboardViewProps {
     mode: "client" | "personal",
     filename: string | null,
   ) => Promise<void>;
+  onResearch: (request: CompetitorAnalysisRequest) => void;
 }
 
 function getReadinessMeta(score: number) {
@@ -97,6 +99,7 @@ export function DashboardView({
   onBrowseProjects,
   onOpenProject,
   onAnalysisComplete,
+  onResearch,
 }: DashboardViewProps) {
   const draftCount = projects.filter(
     (project) => project.status === "draft",
@@ -223,6 +226,7 @@ export function DashboardView({
 
         <DocumentUploadCard
           onAnalysisComplete={onAnalysisComplete}
+          onResearch={onResearch}
         />
       </section>
 

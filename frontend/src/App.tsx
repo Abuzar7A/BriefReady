@@ -15,6 +15,7 @@ import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { TopBar } from "@/components/layout/TopBar";
 
 import { DocumentUploadCard } from "@/components/documents/DocumentUploadCard";
+import { CompetitorsView } from "@/components/competitors/CompetitorsView";
 import { LandingPage } from "@/components/landing/landingpage";
 import { AnalysisResults } from "@/components/results/Analysisresult";
 
@@ -24,6 +25,8 @@ import { ProjectForm } from "@/components/projects/ProjectForm";
 import { ProjectsListView } from "@/components/projects/ProjectsListView";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
+
+import type { CompetitorAnalysisRequest } from "@/types/competitor";
 
 import type {
   DocumentAnalysis,
@@ -68,6 +71,10 @@ function parseHashRoute(hash: string): RouteState {
     return { view: "documents", projectId: null };
   }
 
+  if (cleaned === "/competitors") {
+    return { view: "competitors", projectId: null };
+  }
+
   const detailMatch = cleaned.match(/^\/projects\/([^/]+)$/);
 
   if (detailMatch) {
@@ -88,6 +95,8 @@ function buildHash(view: AppView, projectId?: string | null): string {
       return "#/projects";
     case "documents":
       return "#/documents";
+    case "competitors":
+      return "#/competitors";
     case "details":
       return projectId
         ? `#/projects/${encodeURIComponent(projectId)}`
@@ -110,6 +119,7 @@ export default function App() {
   const [analysisSourceText, setAnalysisSourceText] = useState("");
   const [analysisMode, setAnalysisMode] = useState<IntakeMode>("client");
   const [analysisFilename, setAnalysisFilename] = useState<string | null>(null);
+  const [competitorInitialRequest, setCompetitorInitialRequest] = useState<CompetitorAnalysisRequest | null>(null);
 
   // Workspace UI state
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -149,6 +159,15 @@ export default function App() {
     },
     [],
   );
+
+  const handleCompetitorResearch = useCallback((request: CompetitorAnalysisRequest) => {
+    setCompetitorInitialRequest(request);
+    navigate("competitors");
+  }, [navigate]);
+
+  const handleInitialResearchConsumed = useCallback(() => {
+    setCompetitorInitialRequest(null);
+  }, []);
 
   // Handle browser navigation
   useEffect(() => {
@@ -380,7 +399,7 @@ export default function App() {
   // Landing page
   if (route.view === "landing") {
     return (
-      <LandingPage onAnalysisComplete={handleAnalysisComplete} />
+      <LandingPage onAnalysisComplete={handleAnalysisComplete} onResearch={handleCompetitorResearch} />
     );
   }
 
@@ -388,7 +407,7 @@ export default function App() {
   if (route.view === "analysis") {
     if (!currentAnalysis) {
       return (
-        <LandingPage onAnalysisComplete={handleAnalysisComplete} />
+        <LandingPage onAnalysisComplete={handleAnalysisComplete} onResearch={handleCompetitorResearch} />
       );
     }
 
@@ -494,6 +513,7 @@ export default function App() {
               }}
               onOpenProject={handleOpenProject}
               onAnalysisComplete={handleAnalysisComplete}
+              onResearch={handleCompetitorResearch}
             />
           )}
 
@@ -540,8 +560,13 @@ export default function App() {
 
               <DocumentUploadCard
                 onAnalysisComplete={handleAnalysisComplete}
+                onResearch={handleCompetitorResearch}
               />
             </div>
+          )}
+
+          {route.view === "competitors" && (
+            <CompetitorsView projects={projects} projectsLoading={projectsLoading} initialRequest={competitorInitialRequest} onInitialRequestConsumed={handleInitialResearchConsumed} />
           )}
 
           {route.view === "details" && (
