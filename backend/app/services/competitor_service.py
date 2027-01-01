@@ -97,8 +97,10 @@ def _grounding_sources(response: Any) -> list[dict[str, str]]:
 def _extract_json(text: str) -> dict[str, Any]:
     """Parse JSON returned by Gemini, tolerating a surrounding code fence."""
     cleaned = text.strip()
-    cleaned = re.sub(r"^\`\`\`(?:json)?\s*", "", cleaned, flags=re.IGNORECASE)
-    cleaned = re.sub(r"\s*\`\`\`$", "", cleaned)
+    if cleaned.startswith("```"):
+        cleaned = cleaned.split("\n", 1)[-1]
+    if cleaned.endswith("```"):
+        cleaned = cleaned[:-3].strip()
 
     try:
         value = json.loads(cleaned)
