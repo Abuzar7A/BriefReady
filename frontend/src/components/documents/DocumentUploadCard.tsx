@@ -322,7 +322,7 @@ export function DocumentUploadCard({
           await onAnalysisComplete(
             response,
             result.extracted_text,
-            "client",
+            researchMode,
             result.filename,
           );
         } catch (err) {
