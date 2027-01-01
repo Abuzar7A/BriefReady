@@ -144,7 +144,7 @@ def analyze_competitors(request: CompetitorAnalysisRequest) -> CompetitorAnalysi
         config=types.GenerateContentConfig(
             tools=[types.Tool(google_search=types.GoogleSearch())],
             temperature=0.2,
-            max_output_tokens=3500,
+            max_output_tokens=5000,
         ),
     )
 
