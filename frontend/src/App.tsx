@@ -120,6 +120,7 @@ export default function App() {
   const [analysisMode, setAnalysisMode] = useState<IntakeMode>("client");
   const [analysisFilename, setAnalysisFilename] = useState<string | null>(null);
   const [competitorInitialRequest, setCompetitorInitialRequest] = useState<CompetitorAnalysisRequest | null>(null);
+  const [showCompetitorPanel, setShowCompetitorPanel] = useState(false);
   const [pendingIntake, setPendingIntake] = useState<{ text: string; file: File | null; mode: IntakeMode } | null>(null);
 
   // Workspace UI state
@@ -163,6 +164,8 @@ export default function App() {
 
   const handleOpenIntake = useCallback((text: string, file: File | null, mode: IntakeMode) => {
     setPendingIntake({ text, file, mode });
+    setCompetitorInitialRequest(null);
+    setShowCompetitorPanel(false);
     setGlobalNotice(null);
     navigate("documents");
   }, [navigate]);
@@ -173,8 +176,8 @@ export default function App() {
 
   const handleCompetitorResearch = useCallback((request: CompetitorAnalysisRequest) => {
     setCompetitorInitialRequest(request);
-    navigate("competitors");
-  }, [navigate]);
+    setShowCompetitorPanel(true);
+  }, []);
 
   const handleInitialResearchConsumed = useCallback(() => {
     setCompetitorInitialRequest(null);
@@ -278,9 +281,8 @@ export default function App() {
       await loadWorkspaceProjects();
       setProjectsRefreshToken((token) => token + 1);
       setGlobalNotice(`Saved ${recommendations.length} selected feature(s) to "${saved.title}".`);
-      navigate("details", saved.id);
     },
-    [loadWorkspaceProjects, navigate],
+    [loadWorkspaceProjects],
   );
 
   useEffect(() => {
@@ -320,7 +322,7 @@ export default function App() {
       mode: IntakeMode,
       filename: string | null,
     ): Promise<void> => {
-      const filenameTitle = filename
+      const filenameTitle = filename && filename !== "Pasted project text"
         ? filename.replace(/\.[^/.]+$/, "").trim()
         : "";
 
@@ -516,7 +518,7 @@ export default function App() {
           healthLoading={healthLoading}
         />
 
-        <main className="mx-auto w-full max-w-[1080px] flex-1 px-4 pt-6 pb-24 sm:px-8 sm:py-7">
+        <main className="mx-auto w-full max-w-[1240px] flex-1 px-4 pt-6 pb-24 sm:px-8 sm:py-7">
           {globalNotice && (
             <div className="mb-6">
               <Alert variant="success">
@@ -556,9 +558,11 @@ export default function App() {
                 setGlobalNotice(null);
                 navigate("projects");
               }}
+              onOpenDocuments={() => {
+                setGlobalNotice(null);
+                navigate("documents");
+              }}
               onOpenProject={handleOpenProject}
-              onAnalysisComplete={handleAnalysisComplete}
-              onResearch={handleCompetitorResearch}
             />
           )}
 
@@ -594,12 +598,11 @@ export default function App() {
             <div className="v2-rise space-y-6">
               <div className="space-y-1">
                 <h2 className="text-[26px] leading-tight font-bold tracking-tight text-foreground">
-                  Documents &amp; AI Analysis
+                  Project intake
                 </h2>
 
                 <p className="text-[13px] text-muted-foreground">
-                  Upload a PDF or DOCX specification (up to 10 MB) to extract
-                  text and run structured Gemini analysis.
+                  Upload a PDF or DOCX, or paste project text. Review the extracted content, analyse it with Gemini and find competitors without leaving this page.
                 </p>
               </div>
 
@@ -611,6 +614,19 @@ export default function App() {
                 onAnalysisComplete={handleAnalysisComplete}
                 onResearch={handleCompetitorResearch}
               />
+
+              {showCompetitorPanel && (
+                <section className="v2-rise border-t border-border pt-7">
+                  <CompetitorsView
+                    projects={projects}
+                    projectsLoading={projectsLoading}
+                    initialRequest={competitorInitialRequest}
+                    initialProjectId={selectedProject?.id ?? null}
+                    onInitialRequestConsumed={handleInitialResearchConsumed}
+                    onSaveRecommendations={handleSaveRecommendations}
+                  />
+                </section>
+              )}
             </div>
           )}
 

@@ -349,7 +349,7 @@ export function DocumentUploadCard({
   const handleResearch = () => {
     if (!result?.extracted_text || !onResearch) return;
     const firstLine = result.extracted_text.split(/\r?\n/).find((line) => line.trim().length >= 3)?.trim();
-    const filenameTitle = result.filename.replace(/\.[^/.]+$/, "").trim();
+    const filenameTitle = result.file_type === "text" ? "" : result.filename.replace(/\.[^/.]+$/, "").trim();
     onResearch({
       project_name: (filenameTitle || firstLine || (researchMode === "client" ? "Client project" : "Personal idea")).slice(0, 160),
       mode: researchMode,
@@ -489,7 +489,7 @@ export function DocumentUploadCard({
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">{pastedText.length.toLocaleString()} characters</p>
-              <Button type="button" variant="secondary" size="sm" onClick={loadPastedText} disabled={uploading || analyzing || pastedText.trim().length < 20}>Use pasted text</Button>
+              <Button type="button" variant="secondary" size="sm" onClick={loadPastedText} disabled={uploading || analyzing || pastedText.trim().length < 20}>Preview pasted text</Button>
             </div>
           </div>
 
@@ -644,7 +644,7 @@ export function DocumentUploadCard({
 
               <div
                 aria-label="Extracted document text preview"
-                className="max-h-96 overflow-y-auto rounded-xl border border-border bg-background/80 p-4 text-sm leading-relaxed whitespace-pre-wrap text-foreground"
+                className="max-h-56 sm:max-h-64 overflow-y-auto rounded-xl border border-border bg-background/80 p-4 text-sm leading-relaxed whitespace-pre-wrap text-foreground"
               >
                 {result.extracted_text}
               </div>
@@ -664,11 +664,11 @@ export function DocumentUploadCard({
                   ) : (
                     <>
                       <Sparkles className="h-4 w-4" />
-                      Analyze Document with AI
+                      Analyse with Gemini
                     </>
                   )}
                 </Button>
-                {analysis && onResearch && (
+                {onResearch && (
                   <Button
                     type="button"
                     variant="secondary"
@@ -677,7 +677,7 @@ export function DocumentUploadCard({
                     onClick={handleResearch}
                   >
                     <Search className="h-4 w-4" />
-                    {researchMode === "client" ? "Analyse competitors online" : "Explore similar ideas online"}
+                    {researchMode === "client" ? "Find competitors online" : "Explore similar ideas online"}
                   </Button>
                 )}
 
