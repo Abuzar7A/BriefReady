@@ -1,9 +1,10 @@
+
 """Schemas for grounded competitor intelligence."""
 
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class CompetitorAnalysisRequest(BaseModel):
@@ -20,7 +21,7 @@ class CompetitorAnalysisRequest(BaseModel):
 class CompetitorSource(BaseModel):
     """A source returned by Tavily web search."""
 
-    title: str
+    title: str = ""
     url: str
 
 
@@ -46,7 +47,7 @@ class CompetitorItem(BaseModel):
 
     name: str
     website: str | None = None
-    description: str
+    description: str = ""
     strengths: list[str] = Field(default_factory=list)
     weaknesses_or_gaps: list[str] = Field(default_factory=list)
     notable_features: list[str] = Field(default_factory=list)
@@ -75,7 +76,7 @@ class CompetitorAnalysis(BaseModel):
     """Grounded competitor comparison and product recommendations."""
 
     project_name: str
-    market_summary: str
+    market_summary: str = ""
     competitors: list[CompetitorItem] = Field(default_factory=list)
     comparison_dimensions: list[str] = Field(default_factory=list)
     feature_comparisons: list[FeatureComparison] = Field(default_factory=list)
@@ -83,3 +84,10 @@ class CompetitorAnalysis(BaseModel):
     research_limitations: list[str] = Field(default_factory=list)
     sources: list[CompetitorSource] = Field(default_factory=list)
     researched_at: datetime
+
+    @field_validator("competitors", "comparison_dimensions",
+                     "feature_comparisons", "recommendations",
+                     "research_limitations", "sources", mode="before")
+    @classmethod
+    def normalize_missing_lists(cls, value):
+        return [] if value is None else value
