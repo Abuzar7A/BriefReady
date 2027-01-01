@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { ExternalLink, Lightbulb, Loader2, Search, ShieldAlert, Sparkles, Target } from "lucide-react";
 import { analyzeCompetitors } from "@/api/competitors";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -32,11 +32,11 @@ export function CompetitorsView({ projects, projectsLoading }: Props) {
     setName(project.title);
     setDescription(project.raw_idea || project.problem_statement || "");
     setUsers(project.target_users || "");
-    setFeatures([...project.objectives, ...(project.analysis_data?.functional_requirements.map((x) => x.text) ?? [])].join("\n"));
+    setFeatures((project.analysis_data?.functional_requirements.map((x) => x.text) ?? []).join("\n"));
     setResult(null); setError(null);
   }
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setLoading(true); setError(null); setResult(null);
     try {
       const data = await analyzeCompetitors({
