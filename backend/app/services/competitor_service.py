@@ -406,14 +406,17 @@ def analyze_competitors(
             "Add TAVILY_API_KEY to the backend environment."
         )
 
+    # Tavily allows a maximum query length of 1500 characters.
+    # Keep the search query concise while preserving the full project
+    # description and features for Gemini's later analysis.
     query = (
-        f"Software products and competitors for: {request.project_name}. "
-        f"Project description: {request.project_description[:1800]}. "
-        f"Find direct alternatives, key features, official product "
-        f"pages and pricing. "
-        f"Target users: {request.target_users or 'not specified'}. "
-        f"Region: {request.region or 'global'}."
-    )
+        f"Find software competitors and alternatives for {request.project_name[:120]}. "
+        f"Description: {request.project_description[:900]}. "
+        f"Target users: {(request.target_users or 'not specified')[:150]}. "
+        f"Features: {', '.join(request.current_features)[:250]}. "
+        f"Region: {(request.region or 'global')[:80]}. "
+        "Find direct alternatives, key features, official product pages and pricing."
+    ).strip()[:1400]
 
     # Search once. Gemini retries reuse the same research evidence.
     web_research_context, sources = _search_web(
