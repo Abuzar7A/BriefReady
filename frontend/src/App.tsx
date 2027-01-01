@@ -15,6 +15,7 @@ import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { TopBar } from "@/components/layout/TopBar";
 
 import { DocumentUploadCard } from "@/components/documents/DocumentUploadCard";
+import { CompetitorsView } from "@/components/competitors/CompetitorsView";
 import { LandingPage } from "@/components/landing/landingpage";
 import { AnalysisResults } from "@/components/results/Analysisresult";
 
@@ -68,6 +69,10 @@ function parseHashRoute(hash: string): RouteState {
     return { view: "documents", projectId: null };
   }
 
+  if (cleaned === "/competitors") {
+    return { view: "competitors", projectId: null };
+  }
+
   const detailMatch = cleaned.match(/^\/projects\/([^/]+)$/);
 
   if (detailMatch) {
@@ -88,6 +93,8 @@ function buildHash(view: AppView, projectId?: string | null): string {
       return "#/projects";
     case "documents":
       return "#/documents";
+    case "competitors":
+      return "#/competitors";
     case "details":
       return projectId
         ? `#/projects/${encodeURIComponent(projectId)}`
@@ -542,6 +549,10 @@ export default function App() {
                 onAnalysisComplete={handleAnalysisComplete}
               />
             </div>
+          )}
+
+          {route.view === "competitors" && (
+            <CompetitorsView projects={projects} projectsLoading={projectsLoading} />
           )}
 
           {route.view === "details" && (
