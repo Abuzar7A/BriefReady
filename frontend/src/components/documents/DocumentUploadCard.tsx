@@ -447,8 +447,7 @@ export function DocumentUploadCard({
               </CardTitle>
 
               <CardDescription className="mt-1.5">
-                Upload a project specification, RFP, or personal idea document
-                to extract, analyse and research its contents.
+                Upload a project brief or paste your idea. Review the extracted text, then discover relevant applications online.
               </CardDescription>
               <div className="mt-3 inline-flex rounded-full border border-border bg-background p-1">
                 <button type="button" onClick={() => setResearchMode("client")} className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${researchMode === "client" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>Client project</button>
@@ -668,41 +667,18 @@ export function DocumentUploadCard({
                 {showFullExtractedText ? "Show less" : "Show full extracted text"}
               </Button>
 
-              <div className="border-t border-border pt-3">
+              <div className="border-t border-border pt-4">
                 <Button
                   type="button"
-                  className="w-full"
-                  disabled={analyzing || uploading}
-                  onClick={() => void handleAnalyze()}
+                  className="h-12 w-full text-sm font-semibold shadow-sm"
+                  disabled={!result.extracted_text.trim() || uploading || !onResearch}
+                  onClick={handleResearch}
                 >
-                  {analyzing ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Analyzing with Gemini...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="h-4 w-4" />
-                      Analyse with Gemini
-                    </>
-                  )}
+                  <Search className="h-4 w-4" />
+                  Analyse Online Competitors
                 </Button>
-                {onResearch && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="mt-2 w-full"
-                    disabled={analyzing || uploading}
-                    onClick={handleResearch}
-                  >
-                    <Search className="h-4 w-4" />
-                    {researchMode === "client" ? "Continue to competitor research" : "Explore similar ideas online"}
-                  </Button>
-                )}
-
                 <p className="mt-2 text-center text-xs text-muted-foreground">
-                  Gemini identifies requirements, objectives, risks,
-                  stakeholders and more.
+                  Discover relevant applications, compare their features and uncover opportunities for your project.
                 </p>
               </div>
             </div>
