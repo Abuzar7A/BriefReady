@@ -620,7 +620,7 @@ export function ProjectDetailsView({
                 raw_idea: sourceText,
                 problem_statement: analysis.core_problem
                   .map((point) => point.text)
-                  .join("\\n")
+                  .join("\n")
                   .slice(0, 5000) || null,
                 target_users: analysis.stakeholders
                   .map((point) => point.text)
