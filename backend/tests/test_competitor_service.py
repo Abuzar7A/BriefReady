@@ -20,9 +20,26 @@ VALID_RESULT = {
             "weaknesses_or_gaps": ["No verified gap found"],
             "notable_features": ["Task planning"],
             "source_urls": ["https://example.com/features"],
+            "pricing_summary": "Free plan; paid pricing not publicly verified.",
+            "pricing_model": "Freemium",
+            "pricing_source_url": "https://example.com/pricing",
         }
     ],
     "comparison_dimensions": ["Planning", "Collaboration"],
+    "feature_comparisons": [
+        {
+            "feature": "Task planning",
+            "project_status": "yes",
+            "competitor_coverage": [
+                {
+                    "competitor_name": "Example App",
+                    "status": "yes",
+                    "evidence": "Official feature page describes task planning.",
+                }
+            ],
+            "opportunity": "Explore timetable-aware task scheduling.",
+        }
+    ],
     "recommendations": [
         {
             "name": "Context-aware campus timetable",
@@ -84,6 +101,8 @@ def test_analyze_competitors_returns_grounded_result(monkeypatch):
 
     assert result.project_name == "Campus Companion"
     assert result.competitors[0].name == "Example App"
+    assert result.competitors[0].pricing_model == "Freemium"
+    assert result.feature_comparisons[0].competitor_coverage[0].status == "yes"
     assert result.recommendations[0].priority == "high_impact"
     assert result.sources[0].url == "https://example.com/features"
     client.models.generate_content.assert_called_once()
