@@ -1,5 +1,6 @@
 
 import {
+  useEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -13,6 +14,7 @@ import {
   Loader2,
   RotateCcw,
   ShieldCheck,
+  Search,
   UploadCloud,
   Sparkles,
 } from "lucide-react";
@@ -40,6 +42,7 @@ import {
 } from "@/components/ui/card";
 
 import { Progress } from "@/components/ui/progress";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
 import type { CompetitorAnalysisRequest } from "@/types/competitor";
@@ -54,6 +57,10 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = [".pdf", ".docx"];
 
 interface DocumentUploadCardProps {
+  initialText?: string;
+  initialFile?: File | null;
+  initialMode?: "client" | "personal";
+  onInitialInputConsumed?: () => void;
   onAnalysisComplete?: (
     analysis: DocumentAnalysis,
     sourceText: string,
@@ -129,6 +136,10 @@ function AnalysisSection({
 }
 
 export function DocumentUploadCard({
+  initialText,
+  initialFile,
+  initialMode,
+  onInitialInputConsumed,
   onAnalysisComplete,
   onResearch,
 }: DocumentUploadCardProps) {
@@ -153,7 +164,8 @@ export function DocumentUploadCard({
     useState<string | null>(null);
 
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [researchMode, setResearchMode] = useState<"client" | "personal">("client");
+  const [researchMode, setResearchMode] = useState<"client" | "personal">(initialMode ?? "client");
+  const [pastedText, setPastedText] = useState("");
 
   const validateClientFile = (file: File): string | null => {
     const lowerName = file.name.toLowerCase();
@@ -207,42 +219,7 @@ export function DocumentUploadCard({
       setProgressValue(100);
       setResult(extracted);
 
-      // Importing a document should complete the brief workflow, not stop at
-      // showing extracted text. Analyse it and persist the resulting brief.
-      if (onAnalysisComplete) {
-        setAnalyzing(true);
-        try {
-          let response: DocumentAnalysis;
-          try {
-            response = await analyzeDocument(extracted.extracted_text);
-            setAnalysis(response);
-          } catch (err) {
-            setAnalysisError(
-              err instanceof Error
-                ? err.message
-                : "The document was extracted, but AI analysis failed.",
-            );
-            return;
-          }
 
-          try {
-            await onAnalysisComplete(
-              response,
-              extracted.extracted_text,
-              researchMode,
-              extracted.filename,
-            );
-          } catch (err) {
-            setSaveError(
-              err instanceof Error
-                ? err.message
-                : "Analysis completed, but the brief could not be saved.",
-            );
-          }
-        } finally {
-          setAnalyzing(false);
-        }
-      }
     } catch (err) {
       setProgressValue(0);
 
@@ -256,6 +233,48 @@ export function DocumentUploadCard({
       setUploading(false);
     }
   };
+
+  const loadPastedText = () => {
+    const text = pastedText.trim();
+    if (text.length < 20) {
+      setError("Please enter at least 20 characters of project text.");
+      return;
+    }
+    setError(null);
+    setAnalysisError(null);
+    setSaveError(null);
+    setAnalysis(null);
+    setResult({
+      filename: "Pasted project text",
+      file_type: "text",
+      extracted_text: text,
+      character_count: text.length,
+      processing_status: "completed",
+    });
+    setSelectedFile(null);
+  };
+
+  useEffect(() => {
+    if (initialMode) setResearchMode(initialMode);
+  }, [initialMode]);
+
+  useEffect(() => {
+    if (initialText?.trim()) {
+      const text = initialText.trim();
+      setPastedText(text);
+      setResult({
+        filename: "Pasted project text",
+        file_type: "text",
+        extracted_text: text,
+        character_count: text.length,
+        processing_status: "completed",
+      });
+      onInitialInputConsumed?.();
+    } else if (initialFile) {
+      void processFile(initialFile);
+      onInitialInputConsumed?.();
+    }
+  }, [initialText, initialFile, onInitialInputConsumed]);
 
   const handleFileChange = (
     event: ChangeEvent<HTMLInputElement>,
@@ -458,6 +477,22 @@ export function DocumentUploadCard({
             disabled={uploading || analyzing}
           />
 
+          <div className="space-y-2 rounded-xl border border-border bg-background/70 p-4">
+            <label htmlFor="briefready-pasted-text" className="text-sm font-semibold">Or paste your project text</label>
+            <Textarea
+              id="briefready-pasted-text"
+              value={pastedText}
+              onChange={(event) => setPastedText(event.target.value)}
+              placeholder="Paste a client message, project requirements, email or your idea here..."
+              rows={5}
+              disabled={uploading || analyzing}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">{pastedText.length.toLocaleString()} characters</p>
+              <Button type="button" variant="secondary" size="sm" onClick={loadPastedText} disabled={uploading || analyzing || pastedText.trim().length < 20}>Use pasted text</Button>
+            </div>
+          </div>
+
           <div
             role="region"
             aria-label="Document drop zone"
@@ -633,16 +668,16 @@ export function DocumentUploadCard({
                     </>
                   )}
                 </Button>
-                {onResearch && (
+                {analysis && onResearch && (
                   <Button
                     type="button"
                     variant="secondary"
                     className="mt-2 w-full"
-                    disabled={analyzing || uploading || !result.extracted_text.trim()}
+                    disabled={analyzing || uploading}
                     onClick={handleResearch}
                   >
-                    <Sparkles className="h-4 w-4" />
-                    {researchMode === "client" ? "Compare with competitors" : "Explore this idea online"}
+                    <Search className="h-4 w-4" />
+                    {researchMode === "client" ? "Analyse competitors online" : "Explore similar ideas online"}
                   </Button>
                 )}
 

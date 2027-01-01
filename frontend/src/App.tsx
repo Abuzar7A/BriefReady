@@ -120,6 +120,7 @@ export default function App() {
   const [analysisMode, setAnalysisMode] = useState<IntakeMode>("client");
   const [analysisFilename, setAnalysisFilename] = useState<string | null>(null);
   const [competitorInitialRequest, setCompetitorInitialRequest] = useState<CompetitorAnalysisRequest | null>(null);
+  const [pendingIntake, setPendingIntake] = useState<{ text: string; file: File | null; mode: IntakeMode } | null>(null);
 
   // Workspace UI state
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -159,6 +160,16 @@ export default function App() {
     },
     [],
   );
+
+  const handleOpenIntake = useCallback((text: string, file: File | null, mode: IntakeMode) => {
+    setPendingIntake({ text, file, mode });
+    setGlobalNotice(null);
+    navigate("documents");
+  }, [navigate]);
+
+  const handlePendingIntakeConsumed = useCallback(() => {
+    setPendingIntake(null);
+  }, []);
 
   const handleCompetitorResearch = useCallback((request: CompetitorAnalysisRequest) => {
     setCompetitorInitialRequest(request);
@@ -344,7 +355,7 @@ export default function App() {
         status: "intake_complete",
       };
 
-      // Save to backend before navigating to the results page.
+      // Save the analysis, but keep the user in the intake workspace so they can decide whether to research competitors next.
       const created = await createProject(payload);
 
       setSelectedProject(created);
@@ -356,7 +367,7 @@ export default function App() {
       await loadWorkspaceProjects();
       setProjectsRefreshToken((token) => token + 1);
 
-      window.location.hash = "#/analysis";
+      setGlobalNotice("Gemini analysis saved to your brief. You can now choose whether to analyse competitors online.");
     },
     [loadWorkspaceProjects],
   );
@@ -433,7 +444,7 @@ export default function App() {
   // Landing page
   if (route.view === "landing") {
     return (
-      <LandingPage onAnalysisComplete={handleAnalysisComplete} onResearch={handleCompetitorResearch} />
+      <LandingPage onOpenIntake={handleOpenIntake} />
     );
   }
 
@@ -441,7 +452,7 @@ export default function App() {
   if (route.view === "analysis") {
     if (!currentAnalysis) {
       return (
-        <LandingPage onAnalysisComplete={handleAnalysisComplete} onResearch={handleCompetitorResearch} />
+        <LandingPage onOpenIntake={handleOpenIntake} />
       );
     }
 
@@ -593,6 +604,10 @@ export default function App() {
               </div>
 
               <DocumentUploadCard
+                initialText={pendingIntake?.text}
+                initialFile={pendingIntake?.file}
+                initialMode={pendingIntake?.mode}
+                onInitialInputConsumed={handlePendingIntakeConsumed}
                 onAnalysisComplete={handleAnalysisComplete}
                 onResearch={handleCompetitorResearch}
               />
@@ -600,7 +615,7 @@ export default function App() {
           )}
 
           {route.view === "competitors" && (
-            <CompetitorsView projects={projects} projectsLoading={projectsLoading} initialRequest={competitorInitialRequest} onInitialRequestConsumed={handleInitialResearchConsumed} onSaveRecommendations={handleSaveRecommendations} />
+            <CompetitorsView projects={projects} projectsLoading={projectsLoading} initialRequest={competitorInitialRequest} initialProjectId={selectedProject?.id ?? null} onInitialRequestConsumed={handleInitialResearchConsumed} onSaveRecommendations={handleSaveRecommendations} />
           )}
 
           {route.view === "details" && (
