@@ -28,7 +28,10 @@ Market / region: {region}
 Research mode: {mode}
 
 Research instructions:
-- Find 3 to 5 genuinely relevant competing applications. Prefer direct competitors.
+- Find 4 to 6 genuinely relevant competing applications where search evidence supports that many. Prefer direct competitors, then clearly label adjacent alternatives.
+- Research each product in depth: official feature pages, pricing pages, documentation, changelogs and reputable reviews where available.
+- For each competitor, report pricing_summary and pricing_model. Include exact prices only when visible on a current official pricing source; otherwise say "Not publicly verified". Never infer a price.
+- Build a normalized feature_comparisons matrix with 5 to 10 meaningful capabilities. Each row must include project_status (yes/partial/no/unknown), competitor_coverage entries for each discovered competitor (competitor_name, status yes/partial/no/unknown, evidence), and an actionable opportunity. Derive project_status only from the supplied project description and current_features. Use unknown rather than assuming a feature is absent.
 - Use current online evidence. Do not invent companies, product names, URLs, features,
   pricing, customer numbers, or weaknesses.
 - Prefer official product pages for feature claims. If a weakness is not supported
@@ -57,6 +60,9 @@ Research instructions:
       "weaknesses_or_gaps": ["string"],
       "notable_features": ["string"],
       "source_urls": ["https://..."],
+      "pricing_summary": "string",
+      "pricing_model": "string",
+      "pricing_source_url": "https://... or null",
       "feature_inspirations": ["string"],
       "matches_client": ["string"],
       "client_gaps": ["string"],
@@ -64,6 +70,20 @@ Research instructions:
     }
   ],
   "comparison_dimensions": ["string"],
+  "feature_comparisons": [
+    {
+      "feature": "string",
+      "project_status": "yes | partial | no | unknown",
+      "competitor_coverage": [
+        {
+          "competitor_name": "string",
+          "status": "yes | partial | no | unknown",
+          "evidence": "string"
+        }
+      ],
+      "opportunity": "string"
+    }
+  ],
   "recommendations": [
     {
       "name": "string",
