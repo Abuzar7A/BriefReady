@@ -281,7 +281,6 @@ export default function App() {
       await loadWorkspaceProjects();
       setProjectsRefreshToken((token) => token + 1);
       setGlobalNotice(`Saved ${recommendations.length} selected feature(s) to "${saved.title}".`);
-      setSelectedProject(saved);
     },
     [loadWorkspaceProjects],
   );
