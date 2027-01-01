@@ -48,10 +48,8 @@ def create_mock_client(response_text=None, side_effect=None):
     return client
 
 
-def test_analyze_document_success(monkeypatch):
-    """Valid Gemini JSON should return a DocumentAnalysis object."""
-    client = create_mock_client(response_text=VALID_ANALYSIS_JSON)
-
+def configure_mocks(monkeypatch, client):
+    """Configure settings and the mocked Gemini client."""
     monkeypatch.setattr(
         analysis_service,
         "get_settings",
@@ -66,6 +64,12 @@ def test_analyze_document_success(monkeypatch):
         lambda: client,
     )
 
+
+def test_analyze_document_success(monkeypatch):
+    """Valid Gemini JSON should return a DocumentAnalysis object."""
+    client = create_mock_client(response_text=VALID_ANALYSIS_JSON)
+    configure_mocks(monkeypatch, client)
+
     result = analysis_service.analyze_document(
         "Our platform simplifies project management."
     )
@@ -78,7 +82,6 @@ def test_analyze_document_success(monkeypatch):
     assert result.core_problem[0].classification == "explicit"
 
     client.models.generate_content.assert_called_once()
-    client.close.assert_called_once()
 
 
 @pytest.mark.parametrize("document_text", ["", "   ", "\n\t"])
@@ -115,72 +118,33 @@ def test_analyze_document_rejects_missing_api_key(monkeypatch):
 def test_analyze_document_rejects_empty_gemini_response(monkeypatch):
     """An empty Gemini response should raise RuntimeError."""
     client = create_mock_client(response_text=None)
-
-    monkeypatch.setattr(
-        analysis_service,
-        "get_settings",
-        lambda: SimpleNamespace(
-            gemini_api_key="test-key",
-            gemini_model="test-model",
-        ),
-    )
-    monkeypatch.setattr(
-        analysis_service,
-        "get_gemini_client",
-        lambda: client,
-    )
+    configure_mocks(monkeypatch, client)
 
     with pytest.raises(RuntimeError, match="empty response"):
         analysis_service.analyze_document("A valid project document.")
 
-    client.close.assert_called_once()
+    client.models.generate_content.assert_called_once()
 
 
 def test_analyze_document_rejects_invalid_json(monkeypatch):
     """Invalid JSON from Gemini should fail Pydantic validation."""
     client = create_mock_client(response_text="This is not valid JSON.")
-
-    monkeypatch.setattr(
-        analysis_service,
-        "get_settings",
-        lambda: SimpleNamespace(
-            gemini_api_key="test-key",
-            gemini_model="test-model",
-        ),
-    )
-    monkeypatch.setattr(
-        analysis_service,
-        "get_gemini_client",
-        lambda: client,
-    )
+    configure_mocks(monkeypatch, client)
 
     with pytest.raises(ValidationError):
         analysis_service.analyze_document("A valid project document.")
 
-    client.close.assert_called_once()
+    client.models.generate_content.assert_called_once()
 
 
-def test_analyze_document_closes_client_after_gemini_failure(monkeypatch):
-    """The Gemini client should close even when generation fails."""
+def test_analyze_document_propagates_gemini_failure(monkeypatch):
+    """Gemini generation failures should propagate to the API layer."""
     client = create_mock_client(
         side_effect=RuntimeError("Simulated Gemini failure.")
     )
-
-    monkeypatch.setattr(
-        analysis_service,
-        "get_settings",
-        lambda: SimpleNamespace(
-            gemini_api_key="test-key",
-            gemini_model="test-model",
-        ),
-    )
-    monkeypatch.setattr(
-        analysis_service,
-        "get_gemini_client",
-        lambda: client,
-    )
+    configure_mocks(monkeypatch, client)
 
     with pytest.raises(RuntimeError, match="Simulated Gemini failure"):
         analysis_service.analyze_document("A valid project document.")
 
-    client.close.assert_called_once()
+    client.models.generate_content.assert_called_once()

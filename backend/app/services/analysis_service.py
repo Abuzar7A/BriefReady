@@ -51,24 +51,20 @@ def analyze_document(document_text: str) -> DocumentAnalysis:
 
     client = get_gemini_client()
 
-    try:
-        response = client.models.generate_content(
-            model=settings.gemini_model,
-            contents=[
-                ANALYSIS_PROMPT,
-                "DOCUMENT CONTENT:\n" + document_text,
-            ],
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                response_schema=DocumentAnalysis,
-                temperature=0.2,
-            ),
-        )
+    response = client.models.generate_content(
+        model=settings.gemini_model,
+        contents=[
+            ANALYSIS_PROMPT,
+            "DOCUMENT CONTENT:\n" + document_text,
+        ],
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            response_schema=DocumentAnalysis,
+            temperature=0.2,
+        ),
+    )
 
-        if not response.text:
-            raise RuntimeError("Gemini returned an empty response.")
+    if not response.text:
+        raise RuntimeError("Gemini returned an empty response.")
 
-        return DocumentAnalysis.model_validate_json(response.text)
-
-    finally:
-        client.close()
+    return DocumentAnalysis.model_validate_json(response.text)
