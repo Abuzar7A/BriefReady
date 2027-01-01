@@ -206,6 +206,30 @@ export function DocumentUploadCard({
 
       setProgressValue(100);
       setResult(extracted);
+
+      // Importing a document should complete the brief workflow, not stop at
+      // showing extracted text. Analyse it and persist the resulting brief.
+      if (onAnalysisComplete) {
+        setAnalyzing(true);
+        try {
+          const response = await analyzeDocument(extracted.extracted_text);
+          setAnalysis(response);
+          await onAnalysisComplete(
+            response,
+            extracted.extracted_text,
+            researchMode,
+            extracted.filename,
+          );
+        } catch (err) {
+          setAnalysisError(
+            err instanceof Error
+              ? err.message
+              : "The document was extracted, but its brief could not be generated.",
+          );
+        } finally {
+          setAnalyzing(false);
+        }
+      }
     } catch (err) {
       setProgressValue(0);
 
