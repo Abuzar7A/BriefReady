@@ -195,13 +195,14 @@ def analyze_competitors(request: CompetitorAnalysisRequest) -> CompetitorAnalysi
             "Web research is not configured. Add TAVILY_API_KEY to the backend environment."
         )
 
+    # Tavily rejects search queries longer than 400 characters.
+    # Keep the search query concise; the full project context is sent to Gemini below.
     query = (
-        f"software products and competitors for: {request.project_name}. "
-        f"Project description: {request.project_description[:1800]}. "
-        f"Find direct alternatives, key features, official product pages and pricing. "
+        f"Competitors and software alternatives for {request.project_name}. "
+        f"Description: {request.project_description}. "
         f"Target users: {request.target_users or 'not specified'}. "
         f"Region: {request.region or 'global'}."
-    )
+    )[:400]
     web_research_context, sources = _search_web(query, settings.tavily_api_key)
 
     prompt = COMPETITOR_RESEARCH_PROMPT
