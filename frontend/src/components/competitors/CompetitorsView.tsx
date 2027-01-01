@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { CompetitorAnalysis, CompetitorAnalysisRequest, FeatureRecommendation } from "@/types/competitor";
 import type { ProjectRead } from "@/types/project";
 
-interface Props { projects: ProjectRead[]; projectsLoading: boolean; initialRequest?: CompetitorAnalysisRequest | null; onInitialRequestConsumed?: () => void; onSaveRecommendations: (projectId: string | null, request: CompetitorAnalysisRequest, recommendations: FeatureRecommendation[]) => Promise<void>; }
+interface Props { projects: ProjectRead[]; projectsLoading: boolean; initialRequest?: CompetitorAnalysisRequest | null; initialProjectId?: string | null; onInitialRequestConsumed?: () => void; onSaveRecommendations: (projectId: string | null, request: CompetitorAnalysisRequest, recommendations: FeatureRecommendation[]) => Promise<void>; }
 const priorityLabel = { must_have: "Must have", high_impact: "High impact", innovative: "Innovative" } as const;
 function CoverageStatus({ status }: { status: "yes" | "partial" | "no" | "unknown" }) {
   const styles = { yes: "bg-emerald-500/10 text-emerald-700", partial: "bg-amber-500/10 text-amber-700", no: "bg-rose-500/10 text-rose-700", unknown: "bg-muted text-muted-foreground" };
@@ -20,7 +20,7 @@ function CoverageStatus({ status }: { status: "yes" | "partial" | "no" | "unknow
 
 const priorityVariant = { must_have: "destructive", high_impact: "warning", innovative: "accent" } as const;
 
-export function CompetitorsView({ projects, projectsLoading, initialRequest, onInitialRequestConsumed, onSaveRecommendations }: Props) {
+export function CompetitorsView({ projects, projectsLoading, initialRequest, initialProjectId, onInitialRequestConsumed, onSaveRecommendations }: Props) {
   const [selectedId, setSelectedId] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -81,7 +81,7 @@ export function CompetitorsView({ projects, projectsLoading, initialRequest, onI
     setFeatures(initialRequest.current_features.join("\n"));
     setRegion(initialRequest.region ?? "Global");
     setMode(initialRequest.mode);
-    setSelectedId("");
+    setSelectedId(initialProjectId ?? "");
     setError(null);
     setResult(null);
     setLoading(true);
@@ -90,7 +90,7 @@ export function CompetitorsView({ projects, projectsLoading, initialRequest, onI
       .catch((err) => setError(err instanceof Error ? err.message : "Online research failed. Please try again."))
       .finally(() => setLoading(false));
     onInitialRequestConsumed?.();
-  }, [initialRequest, onInitialRequestConsumed]);
+  }, [initialRequest, initialProjectId, onInitialRequestConsumed]);
 
   function loadProject(id: string) {
     setSelectedId(id);
