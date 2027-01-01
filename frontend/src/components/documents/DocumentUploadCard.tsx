@@ -644,7 +644,7 @@ export function DocumentUploadCard({
 
               <div
                 aria-label="Extracted document text preview"
-                className="max-h-96 overflow-y-auto rounded-xl border border-border bg-background/80 p-4 text-sm leading-relaxed whitespace-pre-wrap text-foreground"
+                className="max-h-56 sm:max-h-64 overflow-y-auto rounded-xl border border-border bg-background/80 p-4 text-sm leading-relaxed whitespace-pre-wrap text-foreground"
               >
                 {result.extracted_text}
               </div>
@@ -668,7 +668,7 @@ export function DocumentUploadCard({
                     </>
                   )}
                 </Button>
-                {analysis && onResearch && (
+                {onResearch && (
                   <Button
                     type="button"
                     variant="secondary"
@@ -677,7 +677,7 @@ export function DocumentUploadCard({
                     onClick={handleResearch}
                   >
                     <Search className="h-4 w-4" />
-                    {researchMode === "client" ? "Analyse competitors online" : "Explore similar ideas online"}
+                    {researchMode === "client" ? "Find competitors online" : "Explore similar ideas online"}
                   </Button>
                 )}
 
