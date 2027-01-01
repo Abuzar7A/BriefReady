@@ -125,8 +125,8 @@ export function CompetitorsView({ projects, projectsLoading, initialRequest, ini
   return <div className="v2-rise flex flex-col gap-6">
     <header className="space-y-2">
       <div className="flex items-center gap-2"><div className="grid h-10 w-10 place-items-center rounded-xl bg-accent text-primary"><Target className="h-5 w-5" /></div><Badge variant="accent">AI market research</Badge></div>
-      <h2 className="text-[26px] font-bold tracking-tight">Competitor intelligence</h2>
-      <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">Choose client comparison to measure a solution against direct competitors, or explore a personal idea to discover related products and feature inspiration.</p>
+      <h2 className="text-[26px] font-bold tracking-tight">{startedFromIntake ? "Your online competitor report" : "Competitor intelligence"}</h2>
+      <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">{startedFromIntake ? "A clear view of relevant applications, their capabilities, pricing signals and the opportunities your project can own." : "Explore related applications and compare their features, pricing and market opportunities."}</p>
     </header>
     {!startedFromIntake && <Card className="v2-card order-2 rounded-[16px]">
       <CardHeader><CardTitle>Research your idea</CardTitle><CardDescription>Load a saved brief or enter a project manually. Gemini researches online sources for this analysis.</CardDescription></CardHeader>
