@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ExternalLink, Lightbulb, Loader2, Search, ShieldAlert, Sparkles, Target } from "lucide-react";
 import { analyzeCompetitors } from "@/api/competitors";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -25,9 +25,11 @@ export function CompetitorsView({ projects, projectsLoading, initialRequest, onI
   const [result, setResult] = useState<CompetitorAnalysis | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const handledInitialRequest = useRef<CompetitorAnalysisRequest | null>(null);
 
   useEffect(() => {
-    if (!initialRequest) return;
+    if (!initialRequest || handledInitialRequest.current === initialRequest) return;
+    handledInitialRequest.current = initialRequest;
     setName(initialRequest.project_name);
     setDescription(initialRequest.project_description);
     setUsers(initialRequest.target_users ?? "");
