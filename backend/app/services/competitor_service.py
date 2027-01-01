@@ -119,13 +119,15 @@ def analyze_competitors(request: CompetitorAnalysisRequest) -> CompetitorAnalysi
     if not settings.gemini_api_key:
         raise RuntimeError("Gemini API key is not configured.")
 
-    prompt = COMPETITOR_RESEARCH_PROMPT.format(
-        project_name=request.project_name,
-        project_description=request.project_description,
-        target_users=request.target_users or "Not specified",
-        current_features=", ".join(request.current_features) or "Not specified",
-        region=request.region or "Global",
-    )
+    prompt = COMPETITOR_RESEARCH_PROMPT
+    for placeholder, value in {
+        "{project_name}": request.project_name,
+        "{project_description}": request.project_description,
+        "{target_users}": request.target_users or "Not specified",
+        "{current_features}": ", ".join(request.current_features) or "Not specified",
+        "{region}": request.region or "Global",
+    }.items():
+        prompt = prompt.replace(placeholder, value)
 
     client = get_gemini_client()
     response = client.models.generate_content(
