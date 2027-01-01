@@ -157,9 +157,6 @@ def _search_web(query: str, api_key: str) -> tuple[str, list[dict[str, str]]]:
 
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code
-
-        # Log the provider response safely for diagnosis.
-        # Never log the request payload or API key.
         response_text = getattr(exc.response, "text", "")
 
         if not isinstance(response_text, str):
@@ -214,10 +211,7 @@ def _search_web(query: str, api_key: str) -> tuple[str, list[dict[str, str]]]:
         title = str(item.get("title") or url)
         content = str(item.get("content") or "").strip()
 
-        sources.append({
-            "title": title,
-            "url": url,
-        })
+        sources.append({"title": title, "url": url})
 
         if content:
             evidence_parts.append(
@@ -236,7 +230,7 @@ def _search_web(query: str, api_key: str) -> tuple[str, list[dict[str, str]]]:
 
 
 def _extract_json(text: str) -> dict[str, Any]:
-    """Parse Gemini JSON, tolerating surrounding Markdown fences."""
+    """Parse Gemini JSON, tolerating fences or brief text around JSON."""
 
     cleaned = text.strip()
 
@@ -249,10 +243,21 @@ def _extract_json(text: str) -> dict[str, Any]:
     try:
         value = json.loads(cleaned)
 
-    except json.JSONDecodeError as exc:
-        raise RuntimeError(
-            "Gemini returned invalid competitor analysis JSON."
-        ) from exc
+    except json.JSONDecodeError:
+        start = cleaned.find("{")
+        end = cleaned.rfind("}")
+
+        if start == -1 or end <= start:
+            raise RuntimeError(
+                "Gemini returned invalid competitor analysis JSON."
+            )
+
+        try:
+            value = json.loads(cleaned[start:end + 1])
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(
+                "Gemini returned invalid competitor analysis JSON."
+            ) from exc
 
     if not isinstance(value, dict):
         raise RuntimeError(
@@ -310,8 +315,6 @@ def _generate_analysis(
                 ),
             )
 
-            # Some test mocks and response wrappers expose only response.text.
-            # Real Gemini responses normally include candidates.
             candidates = getattr(response, "candidates", None) or []
 
             if candidates:
@@ -321,7 +324,9 @@ def _generate_analysis(
                 finish_reason_name = getattr(
                     finish_reason,
                     "name",
-                    str(finish_reason) if finish_reason is not None else "UNKNOWN",
+                    str(finish_reason)
+                    if finish_reason is not None
+                    else "UNKNOWN",
                 )
 
                 logger.info(
@@ -347,7 +352,6 @@ def _generate_analysis(
                 )
 
             payload = _extract_json(response.text)
-
             result = GeminiCompetitorAnalysis.model_validate(payload)
 
             logger.info(
@@ -406,9 +410,6 @@ def analyze_competitors(
             "Add TAVILY_API_KEY to the backend environment."
         )
 
-    # Tavily allows a maximum query length of 1500 characters.
-    # Keep the search query concise while preserving the full project
-    # description and features for Gemini's later analysis.
     query = (
         f"Find software competitors and alternatives for {request.project_name[:120]}. "
         f"Description: {request.project_description[:900]}. "
@@ -418,7 +419,6 @@ def analyze_competitors(
         "Find direct alternatives, key features, official product pages and pricing."
     ).strip()[:1400]
 
-    # Search once. Gemini retries reuse the same research evidence.
     web_research_context, sources = _search_web(
         query,
         settings.tavily_api_key,
@@ -433,17 +433,10 @@ def analyze_competitors(
 
     payload = generated.model_dump()
 
-    # Backend-owned metadata.
     payload["sources"] = sources
-    payload["researched_at"] = datetime.now(
-        timezone.utc
-    ).isoformat()
+    payload["researched_at"] = datetime.now(timezone.utc).isoformat()
 
-    # Only expose URLs actually returned by Tavily.
-    allowed_urls = {
-        source["url"]
-        for source in sources
-    }
+    allowed_urls = {source["url"] for source in sources}
 
     for competitor in payload.get("competitors", []):
         competitor["source_urls"] = [
