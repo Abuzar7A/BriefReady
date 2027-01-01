@@ -5,12 +5,29 @@ AI-powered software project planning and requirement intelligence platform that 
 ## Architecture & Tech Stack
 
 - **Frontend**: React, TypeScript, Vite, Tailwind CSS, shadcn/ui, dnd-kit (deployed on Vercel)
-- **Backend**: Python, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic (deployed on Render)
+- **Backend**: Python, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic (deployed on EthioDeploy)
 - **Database**: PostgreSQL (`psycopg` v3; SQLite local fallback supported for quick development/testing)
-- **AI (Phase 3+)**: Google Gemini API (`gemini-4-hydrogen`) with strict structured JSON & Pydantic validation
+- **AI analysis**: Google Gemini API for structured competitor analysis and product recommendations
+- **Web research**: Tavily Search API retrieves source-linked competitor evidence before Gemini analyzes it
 - **Testing**: Pytest + Playwright
 
 See [docs/architecture.md](docs/architecture.md) for the full architecture blueprint and phased roadmap.
+
+### Competitor Intelligence Providers
+
+Competitor research uses two separate providers:
+
+1. **Tavily Search** discovers relevant products and returns source URLs and text snippets.
+2. **Gemini** analyzes that evidence and produces competitor comparisons, pricing intelligence, feature gaps, and recommendations.
+
+Google Search grounding is not used. This keeps web discovery independent from Gemini's API tier. Tavily's basic search is configured to use one search credit per analysis request.
+
+Configure both credentials only in the backend environment:
+- `GEMINI_API_KEY`
+- `GEMINI_MODEL` (for example, `gemini-2.5-flash`; use a model ID supported by your Google AI Studio project)
+- `TAVILY_API_KEY`
+
+Never place either provider key in frontend environment variables or commit real keys to Git.
 
 ## Current Status: Phase 2 (PDF/DOCX Document Ingestion)
 
@@ -46,15 +63,6 @@ Error responses:
 - `415` (`UNSUPPORTED_FILE_TYPE`, `UNSUPPORTED_MEDIA_TYPE`)
 - `422` (`PASSWORD_PROTECTED_PDF`, `CORRUPTED_DOCUMENT`, `EMPTY_DOCUMENT`)
 
-### Testing Document Ingestion Locally
-
-1. Start the backend (`uvicorn app.main:app --reload --port 8000`) and frontend (`npm run dev`).
-2. Open **Document Ingestion** from the sidebar (or scroll to **Document Ingestion** inside any **Project Details** page) and upload a `.pdf` or `.docx` file.
-3. Or test the endpoint directly:
-   ```powershell
-   curl.exe -X POST http://localhost:8000/api/v1/documents/extract -F "file=@path\to\brief.pdf"
-   ```
-
 ## Local Setup
 
 ### 1. Backend (`backend/`)
@@ -63,7 +71,8 @@ Error responses:
 cd backend
 .\.venv\Scripts\Activate.ps1
 copy .env.example .env
-# Edit .env with your PostgreSQL DATABASE_URL (or keep SQLite fallback for quick local dev)
+# Add GEMINI_API_KEY, GEMINI_MODEL and TAVILY_API_KEY to backend/.env
+# Keep the provider keys private; never commit backend/.env
 alembic upgrade head
 uvicorn app.main:app --reload --port 8000
 ```
