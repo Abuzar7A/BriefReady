@@ -19,6 +19,7 @@ const VIEW_CRUMBS: Record<AppView, string> = {
   projects: "My briefs",
   create: "New brief",
   documents: "Documents",
+  competitors: "Competitors",
   details: "Project details",
 };
 
