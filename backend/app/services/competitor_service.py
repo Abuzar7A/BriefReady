@@ -230,7 +230,7 @@ def _search_web(query: str, api_key: str) -> tuple[str, list[dict[str, str]]]:
 
 
 def _extract_json(text: str) -> dict[str, Any]:
-    """Parse Gemini JSON, tolerating fences or brief text around JSON."""
+    """Parse Gemini JSON, tolerating fences or brief text around the JSON object."""
 
     cleaned = text.strip()
 
@@ -240,24 +240,21 @@ def _extract_json(text: str) -> dict[str, Any]:
     if cleaned.endswith("```"):
         cleaned = cleaned[:-3].strip()
 
+    # Isolate the outermost JSON object if Gemini adds surrounding text.
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+
+    if start >= 0 and end > start:
+        cleaned = cleaned[start:end + 1]
+
     try:
         value = json.loads(cleaned)
 
-    except json.JSONDecodeError:
-        start = cleaned.find("{")
-        end = cleaned.rfind("}")
-
-        if start == -1 or end <= start:
-            raise RuntimeError(
-                "Gemini returned invalid competitor analysis JSON."
-            )
-
-        try:
-            value = json.loads(cleaned[start:end + 1])
-        except json.JSONDecodeError as exc:
-            raise RuntimeError(
-                "Gemini returned invalid competitor analysis JSON."
-            ) from exc
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(
+            "Gemini returned malformed or incomplete competitor analysis JSON. "
+            "Please retry the analysis."
+        ) from exc
 
     if not isinstance(value, dict):
         raise RuntimeError(

@@ -2,7 +2,6 @@
 import {
   FileUp,
   FolderKanban,
-  Swords,
   LayoutDashboard,
   Plus,
   RefreshCw,
@@ -75,11 +74,6 @@ export function AppSidebar({
       id: "documents",
       label: "Documents",
       icon: FileUp,
-    },
-    {
-      id: "competitors",
-      label: "Competitors",
-      icon: Swords,
     },
     {
       id: "projects",
@@ -158,10 +152,10 @@ export function AppSidebar({
                   title={item.label}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "flex h-[38px] w-full items-center rounded-[10px] text-sm transition-colors cursor-pointer",
+                    "flex h-10 w-full items-center rounded-xl text-sm transition-all duration-200 cursor-pointer",
                     isRail ? "justify-center px-0" : "gap-3 px-3.5",
                     isActive
-                      ? "bg-accent font-semibold text-accent-foreground"
+                      ? "bg-accent font-semibold text-accent-foreground shadow-[inset_3px_0_0_var(--primary)]"
                       : "font-medium text-muted-foreground hover:bg-background hover:text-foreground",
                   )}
                 >

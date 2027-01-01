@@ -106,7 +106,7 @@ export interface ValidationFieldError {
   type: string;
 }
 
-export type DocumentFileType = "pdf" | "docx";
+export type DocumentFileType = "pdf" | "docx" | "text";
 
 export interface DocumentExtractionResponse {
   filename: string;

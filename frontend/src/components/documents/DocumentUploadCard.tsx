@@ -1,5 +1,6 @@
 
 import {
+  useEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -40,9 +41,8 @@ import {
 } from "@/components/ui/card";
 
 import { Progress } from "@/components/ui/progress";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-
-import type { CompetitorAnalysisRequest } from "@/types/competitor";
 
 import type {
   DocumentAnalysis,
@@ -54,13 +54,16 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const ALLOWED_EXTENSIONS = [".pdf", ".docx"];
 
 interface DocumentUploadCardProps {
+  initialText?: string;
+  initialFile?: File | null;
+  initialMode?: "client" | "personal";
+  onInitialInputConsumed?: () => void;
   onAnalysisComplete?: (
     analysis: DocumentAnalysis,
     sourceText: string,
     mode: "client" | "personal",
     filename: string | null,
   ) => Promise<void>;
-  onResearch?: (request: CompetitorAnalysisRequest) => void;
 }
 
 function formatFileSize(bytes: number): string {
@@ -129,8 +132,11 @@ function AnalysisSection({
 }
 
 export function DocumentUploadCard({
+  initialText,
+  initialFile,
+  initialMode,
+  onInitialInputConsumed,
   onAnalysisComplete,
-  onResearch,
 }: DocumentUploadCardProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -144,6 +150,7 @@ export function DocumentUploadCard({
     useState<DocumentExtractionResponse | null>(null);
 
   const [copied, setCopied] = useState(false);
+  const [showFullExtractedText, setShowFullExtractedText] = useState(false);
 
   const [analyzing, setAnalyzing] = useState(false);
   const [analysis, setAnalysis] =
@@ -153,7 +160,8 @@ export function DocumentUploadCard({
     useState<string | null>(null);
 
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [researchMode, setResearchMode] = useState<"client" | "personal">("client");
+  const [researchMode, setResearchMode] = useState<"client" | "personal">(initialMode ?? "client");
+  const [pastedText, setPastedText] = useState("");
 
   const validateClientFile = (file: File): string | null => {
     const lowerName = file.name.toLowerCase();
@@ -184,6 +192,7 @@ export function DocumentUploadCard({
     setResult(null);
     setAnalysis(null);
     setCopied(false);
+    setShowFullExtractedText(false);
 
     const validationError = validateClientFile(file);
 
@@ -206,6 +215,8 @@ export function DocumentUploadCard({
 
       setProgressValue(100);
       setResult(extracted);
+
+
     } catch (err) {
       setProgressValue(0);
 
@@ -219,6 +230,49 @@ export function DocumentUploadCard({
       setUploading(false);
     }
   };
+
+  const loadPastedText = () => {
+    const text = pastedText.trim();
+    if (text.length < 20) {
+      setError("Please enter at least 20 characters of project text.");
+      return;
+    }
+    setError(null);
+    setAnalysisError(null);
+    setSaveError(null);
+    setAnalysis(null);
+    setShowFullExtractedText(false);
+    setResult({
+      filename: "Pasted project text",
+      file_type: "text",
+      extracted_text: text,
+      character_count: text.length,
+      processing_status: "completed",
+    });
+    setSelectedFile(null);
+  };
+
+  useEffect(() => {
+    if (initialMode) setResearchMode(initialMode);
+  }, [initialMode]);
+
+  useEffect(() => {
+    if (initialText?.trim()) {
+      const text = initialText.trim();
+      setPastedText(text);
+      setResult({
+        filename: "Pasted project text",
+        file_type: "text",
+        extracted_text: text,
+        character_count: text.length,
+        processing_status: "completed",
+      });
+      onInitialInputConsumed?.();
+    } else if (initialFile) {
+      void processFile(initialFile);
+      onInitialInputConsumed?.();
+    }
+  }, [initialText, initialFile, onInitialInputConsumed]);
 
   const handleFileChange = (
     event: ChangeEvent<HTMLInputElement>,
@@ -264,6 +318,7 @@ export function DocumentUploadCard({
   const handleReset = () => {
     setSelectedFile(null);
     setResult(null);
+    setShowFullExtractedText(false);
     setError(null);
     setProgressValue(0);
     setCopied(false);
@@ -288,20 +343,6 @@ export function DocumentUploadCard({
     } catch {
       setCopied(false);
     }
-  };
-
-  const handleResearch = () => {
-    if (!result?.extracted_text || !onResearch) return;
-    const firstLine = result.extracted_text.split(/\r?\n/).find((line) => line.trim().length >= 3)?.trim();
-    const filenameTitle = result.filename.replace(/\.[^/.]+$/, "").trim();
-    onResearch({
-      project_name: (filenameTitle || firstLine || (researchMode === "client" ? "Client project" : "Personal idea")).slice(0, 160),
-      mode: researchMode,
-      project_description: result.extracted_text.trim().slice(0, 12000),
-      target_users: null,
-      current_features: [],
-      region: "Global",
-    });
   };
 
   const handleAnalyze = async () => {
@@ -387,8 +428,7 @@ export function DocumentUploadCard({
               </CardTitle>
 
               <CardDescription className="mt-1.5">
-                Upload a project specification, RFP, or personal idea document
-                to extract, analyse and research its contents.
+                Upload a project brief or paste your idea. Review the extracted text, then analyse it with Gemini.
               </CardDescription>
               <div className="mt-3 inline-flex rounded-full border border-border bg-background p-1">
                 <button type="button" onClick={() => setResearchMode("client")} className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${researchMode === "client" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>Client project</button>
@@ -420,6 +460,22 @@ export function DocumentUploadCard({
             className="hidden"
             disabled={uploading || analyzing}
           />
+
+          <div className="space-y-2 rounded-xl border border-border bg-background/70 p-4">
+            <label htmlFor="briefready-pasted-text" className="text-sm font-semibold">Or paste your project text</label>
+            <Textarea
+              id="briefready-pasted-text"
+              value={pastedText}
+              onChange={(event) => setPastedText(event.target.value)}
+              placeholder="Paste a client message, project requirements, email or your idea here..."
+              rows={5}
+              disabled={uploading || analyzing}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">{pastedText.length.toLocaleString()} characters</p>
+              <Button type="button" variant="secondary" size="sm" onClick={loadPastedText} disabled={uploading || analyzing || pastedText.trim().length < 20}>Preview pasted text</Button>
+            </div>
+          </div>
 
           <div
             role="region"
@@ -572,46 +628,38 @@ export function DocumentUploadCard({
 
               <div
                 aria-label="Extracted document text preview"
-                className="max-h-96 overflow-y-auto rounded-xl border border-border bg-background/80 p-4 text-sm leading-relaxed whitespace-pre-wrap text-foreground"
+                className={cn(
+                  "rounded-xl border border-border bg-background/80 p-3 text-sm leading-relaxed whitespace-pre-wrap text-foreground transition-[max-height] duration-200 sm:p-4",
+                  showFullExtractedText
+                    ? "max-h-[420px] overflow-y-auto"
+                    : "max-h-28 overflow-hidden",
+                )}
               >
                 {result.extracted_text}
               </div>
 
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="mt-1 h-8 px-2 text-xs text-muted-foreground"
+                onClick={() => setShowFullExtractedText((current) => !current)}
+              >
+                {showFullExtractedText ? "Show less" : "Show full extracted text"}
+              </Button>
+
               <div className="border-t border-border pt-4">
                 <Button
                   type="button"
-                  className="w-full"
-                  disabled={analyzing || uploading}
+                  className="h-12 w-full text-sm font-semibold shadow-sm"
+                  disabled={!result.extracted_text.trim() || uploading || analyzing}
                   onClick={() => void handleAnalyze()}
                 >
-                  {analyzing ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Analyzing with Gemini...
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="h-4 w-4" />
-                      Analyze Document with AI
-                    </>
-                  )}
+                  {analyzing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                  {analyzing ? "Analysing with Gemini…" : "Analyse with Gemini"}
                 </Button>
-                {onResearch && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="mt-2 w-full"
-                    disabled={analyzing || uploading || !result.extracted_text.trim()}
-                    onClick={handleResearch}
-                  >
-                    <Sparkles className="h-4 w-4" />
-                    {researchMode === "client" ? "Compare with competitors" : "Explore this idea online"}
-                  </Button>
-                )}
-
                 <p className="mt-2 text-center text-xs text-muted-foreground">
-                  Gemini identifies requirements, objectives, risks,
-                  stakeholders and more.
+                  Gemini will turn your document into a structured project analysis.
                 </p>
               </div>
             </div>

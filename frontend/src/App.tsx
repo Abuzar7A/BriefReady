@@ -26,7 +26,7 @@ import { ProjectsListView } from "@/components/projects/ProjectsListView";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
-import type { CompetitorAnalysisRequest } from "@/types/competitor";
+import type { CompetitorAnalysisRequest, FeatureRecommendation } from "@/types/competitor";
 
 import type {
   DocumentAnalysis,
@@ -113,13 +113,13 @@ export default function App() {
   );
 
   // Landing and analysis state
-  const [currentAnalysis, setCurrentAnalysis] =
-    useState<DocumentAnalysis | null>(null);
+  const [currentAnalysis, setCurrentAnalysis] = useState<DocumentAnalysis | null>(null);
 
   const [analysisSourceText, setAnalysisSourceText] = useState("");
   const [analysisMode, setAnalysisMode] = useState<IntakeMode>("client");
   const [analysisFilename, setAnalysisFilename] = useState<string | null>(null);
   const [competitorInitialRequest, setCompetitorInitialRequest] = useState<CompetitorAnalysisRequest | null>(null);
+  const [pendingIntake, setPendingIntake] = useState<{ text: string; file: File | null; mode: IntakeMode } | null>(null);
 
   // Workspace UI state
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -160,8 +160,35 @@ export default function App() {
     [],
   );
 
-  const handleCompetitorResearch = useCallback((request: CompetitorAnalysisRequest) => {
+  const handleOpenIntake = useCallback((text: string, file: File | null, mode: IntakeMode) => {
+    setPendingIntake({ text, file, mode });
+    setCompetitorInitialRequest(null);
+    setGlobalNotice(null);
+    navigate("documents");
+  }, [navigate]);
+
+  const handlePendingIntakeConsumed = useCallback(() => {
+    setPendingIntake(null);
+  }, []);
+
+  const handleAnalysisComplete = useCallback(async (
+    analysis: DocumentAnalysis,
+    sourceText: string,
+    mode: IntakeMode,
+    filename: string | null,
+  ) => {
+    setCurrentAnalysis(analysis);
+    setAnalysisSourceText(sourceText);
+    setAnalysisMode(mode);
+    setAnalysisFilename(filename);
+    setCompetitorInitialRequest(null);
+    setGlobalNotice(null);
+    window.location.hash = "#/analysis";
+  }, []);
+
+  const handleFindCompetitors = useCallback((request: CompetitorAnalysisRequest) => {
     setCompetitorInitialRequest(request);
+    setGlobalNotice(null);
     navigate("competitors");
   }, [navigate]);
 
@@ -238,6 +265,39 @@ export default function App() {
     }
   }, []);
 
+  const handleSaveRecommendations = useCallback(
+    async (
+      projectId: string | null,
+      request: CompetitorAnalysisRequest,
+      recommendations: FeatureRecommendation[],
+    ) => {
+      const additions = recommendations.map(
+        (item) => `${item.name} — ${item.implementation_hint}`,
+      );
+      let saved: ProjectRead;
+
+      if (projectId) {
+        const existing = await getProject(projectId);
+        const objectives = Array.from(new Set([...existing.objectives, ...additions]));
+        saved = await updateProject(projectId, { objectives });
+      } else {
+        saved = await createProject({
+          title: request.project_name,
+          raw_idea: request.project_description,
+          target_users: request.target_users ?? null,
+          objectives: additions,
+          status: "intake_complete",
+        });
+      }
+
+      setSelectedProject(saved);
+      await loadWorkspaceProjects();
+      setProjectsRefreshToken((token) => token + 1);
+      setGlobalNotice(`Saved ${recommendations.length} selected feature(s) to "${saved.title}".`);
+    },
+    [loadWorkspaceProjects],
+  );
+
   useEffect(() => {
     void loadHealth();
     void loadWorkspaceProjects();
@@ -266,66 +326,6 @@ export default function App() {
       void loadProjectDetail(route.projectId);
     }
   }, [route.view, route.projectId, loadProjectDetail]);
-
-  // Analyze and automatically save the completed brief
-  const handleAnalysisComplete = useCallback(
-    async (
-      analysis: DocumentAnalysis,
-      sourceText: string,
-      mode: IntakeMode,
-      filename: string | null,
-    ): Promise<void> => {
-      const filenameTitle = filename
-        ? filename.replace(/\.[^/.]+$/, "").trim()
-        : "";
-
-      const firstLine = sourceText
-        .split(/\r?\n/)
-        .find((line) => line.trim().length >= 3)
-        ?.trim();
-
-      const title = (
-        filenameTitle || firstLine || "New project brief"
-      ).slice(0, 200);
-
-      const payload: ProjectCreatePayload = {
-        title,
-        raw_idea: sourceText,
-        problem_statement:
-          analysis.core_problem
-            .map((point) => point.text)
-            .join("\n")
-            .slice(0, 5000) || null,
-        target_users:
-          analysis.stakeholders
-            .map((point) => point.text)
-            .join("\n")
-            .slice(0, 2000) || null,
-        objectives: analysis.objectives.map((point) => point.text),
-        constraints: [
-          ...analysis.technical_constraints,
-          ...analysis.non_functional_requirements,
-        ].map((point) => point.text),
-        analysis_data: analysis,
-        status: "intake_complete",
-      };
-
-      // Save to backend before navigating to the results page.
-      const created = await createProject(payload);
-
-      setSelectedProject(created);
-      setCurrentAnalysis(analysis);
-      setAnalysisSourceText(sourceText);
-      setAnalysisMode(mode);
-      setAnalysisFilename(filename);
-
-      await loadWorkspaceProjects();
-      setProjectsRefreshToken((token) => token + 1);
-
-      window.location.hash = "#/analysis";
-    },
-    [loadWorkspaceProjects],
-  );
 
   // Open project
   const handleOpenProject = useCallback(
@@ -399,7 +399,7 @@ export default function App() {
   // Landing page
   if (route.view === "landing") {
     return (
-      <LandingPage onAnalysisComplete={handleAnalysisComplete} onResearch={handleCompetitorResearch} />
+      <LandingPage onOpenIntake={handleOpenIntake} />
     );
   }
 
@@ -407,7 +407,7 @@ export default function App() {
   if (route.view === "analysis") {
     if (!currentAnalysis) {
       return (
-        <LandingPage onAnalysisComplete={handleAnalysisComplete} onResearch={handleCompetitorResearch} />
+        <LandingPage onOpenIntake={handleOpenIntake} />
       );
     }
 
@@ -418,8 +418,9 @@ export default function App() {
         mode={analysisMode}
         filename={analysisFilename}
         onBack={() => {
-          window.location.hash = "#/";
+          window.location.hash = "#/documents";
         }}
+        onFindCompetitors={handleFindCompetitors}
         onOpenWorkspace={() => {
           navigate("dashboard");
         }}
@@ -471,7 +472,7 @@ export default function App() {
           healthLoading={healthLoading}
         />
 
-        <main className="mx-auto w-full max-w-[1080px] flex-1 px-4 pt-6 pb-24 sm:px-8 sm:py-7">
+        <main className="mx-auto w-full max-w-[1240px] flex-1 px-4 pt-6 pb-24 sm:px-8 sm:py-7">
           {globalNotice && (
             <div className="mb-6">
               <Alert variant="success">
@@ -511,9 +512,11 @@ export default function App() {
                 setGlobalNotice(null);
                 navigate("projects");
               }}
+              onOpenDocuments={() => {
+                setGlobalNotice(null);
+                navigate("documents");
+              }}
               onOpenProject={handleOpenProject}
-              onAnalysisComplete={handleAnalysisComplete}
-              onResearch={handleCompetitorResearch}
             />
           )}
 
@@ -549,24 +552,27 @@ export default function App() {
             <div className="v2-rise space-y-6">
               <div className="space-y-1">
                 <h2 className="text-[26px] leading-tight font-bold tracking-tight text-foreground">
-                  Documents &amp; AI Analysis
+                  Project intake
                 </h2>
 
                 <p className="text-[13px] text-muted-foreground">
-                  Upload a PDF or DOCX specification (up to 10 MB) to extract
-                  text and run structured Gemini analysis.
+                  Upload a PDF or DOCX, or paste project text. Review the extracted content and analyse it with Gemini. Run competitor research in its own workspace.
                 </p>
               </div>
 
               <DocumentUploadCard
+                initialText={pendingIntake?.text}
+                initialFile={pendingIntake?.file}
+                initialMode={pendingIntake?.mode}
+                onInitialInputConsumed={handlePendingIntakeConsumed}
                 onAnalysisComplete={handleAnalysisComplete}
-                onResearch={handleCompetitorResearch}
               />
+
             </div>
           )}
 
           {route.view === "competitors" && (
-            <CompetitorsView projects={projects} projectsLoading={projectsLoading} initialRequest={competitorInitialRequest} onInitialRequestConsumed={handleInitialResearchConsumed} />
+            <CompetitorsView projects={projects} projectsLoading={projectsLoading} initialRequest={competitorInitialRequest} initialProjectId={selectedProject?.id ?? null} onInitialRequestConsumed={handleInitialResearchConsumed} onSaveRecommendations={handleSaveRecommendations} />
           )}
 
           {route.view === "details" && (
