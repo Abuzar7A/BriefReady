@@ -1,5 +1,6 @@
 
 import type { DocumentAnalysis, AnalysisPoint } from "@/types/project";
+import type { CompetitorAnalysisRequest } from "@/types/competitor";
 
 type IntakeMode = "client" | "personal";
 
@@ -21,6 +22,7 @@ interface AnalysisResultsProps {
   filename: string | null;
   onBack: () => void;
   onOpenWorkspace: () => void;
+  onFindCompetitors: (request: CompetitorAnalysisRequest) => void;
 }
 
 interface AnalysisSection {
@@ -86,6 +88,7 @@ export function AnalysisResults({
   filename,
   onBack,
   onOpenWorkspace,
+  onFindCompetitors,
 }: AnalysisResultsProps) {
   const totalFindings = sections.reduce(
     (total, section) =>
@@ -191,6 +194,39 @@ export function AnalysisResults({
             </div>
           )}
         </section>
+
+        <button
+          type="button"
+          onClick={() => {
+            const firstLine = sourceText.split(/\r?\n/).find((line) => line.trim().length >= 3)?.trim();
+            const documentTitle = filename && filename !== "Pasted project text"
+              ? filename.replace(/\.[^/.]+$/, "").trim()
+              : "";
+            onFindCompetitors({
+              project_name: (documentTitle || firstLine || "My project").slice(0, 160),
+              mode,
+              project_description: sourceText.trim().slice(0, 12000),
+              target_users: null,
+              current_features: analysis.functional_requirements.map((point) => point.text).slice(0, 40),
+              region: "Global",
+            });
+          }}
+          className="group mt-5 w-full animate-pulse rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-50 via-white to-indigo-50 p-5 text-left shadow-sm transition hover:shadow-md sm:p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-sm font-bold text-amber-800">
+              <span className="text-lg">✨</span>
+              DISCOVER WHAT ALREADY EXISTS
+              <span className="rounded-full bg-amber-200 px-2 py-1 text-[10px] font-bold text-amber-900">OPTIONAL NEXT STEP</span>
+            </div>
+            <span className="rounded-full bg-[#243B80] px-4 py-2 text-xs font-bold text-white transition group-hover:bg-[#405ACB]">
+              Find Online Competitors →
+            </span>
+          </div>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            Curious who is already solving this problem? Explore real applications, compare their features and pricing, and uncover opportunities to make your project stand out.
+          </p>
+        </button>
 
         <section className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div className="rounded-xl border border-slate-200 bg-white p-5">

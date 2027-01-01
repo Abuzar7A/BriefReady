@@ -14,7 +14,6 @@ import {
   Loader2,
   RotateCcw,
   ShieldCheck,
-  Search,
   UploadCloud,
   Sparkles,
 } from "lucide-react";
@@ -45,8 +44,6 @@ import { Progress } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 
-import type { CompetitorAnalysisRequest } from "@/types/competitor";
-
 import type {
   DocumentAnalysis,
   DocumentExtractionResponse,
@@ -67,7 +64,6 @@ interface DocumentUploadCardProps {
     mode: "client" | "personal",
     filename: string | null,
   ) => Promise<void>;
-  onResearch?: (request: CompetitorAnalysisRequest) => void;
 }
 
 function formatFileSize(bytes: number): string {
@@ -141,7 +137,6 @@ export function DocumentUploadCard({
   initialMode,
   onInitialInputConsumed,
   onAnalysisComplete,
-  onResearch,
 }: DocumentUploadCardProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -350,20 +345,6 @@ export function DocumentUploadCard({
     }
   };
 
-  const handleResearch = () => {
-    if (!result?.extracted_text || !onResearch) return;
-    const firstLine = result.extracted_text.split(/\r?\n/).find((line) => line.trim().length >= 3)?.trim();
-    const filenameTitle = result.file_type === "text" ? "" : result.filename.replace(/\.[^/.]+$/, "").trim();
-    onResearch({
-      project_name: (filenameTitle || firstLine || (researchMode === "client" ? "Client project" : "Personal idea")).slice(0, 160),
-      mode: researchMode,
-      project_description: result.extracted_text.trim().slice(0, 12000),
-      target_users: null,
-      current_features: [],
-      region: "Global",
-    });
-  };
-
   const handleAnalyze = async () => {
     if (!result?.extracted_text || analyzing) return;
 
@@ -447,7 +428,7 @@ export function DocumentUploadCard({
               </CardTitle>
 
               <CardDescription className="mt-1.5">
-                Upload a project brief or paste your idea. Review the extracted text, then discover relevant applications online.
+                Upload a project brief or paste your idea. Review the extracted text, then analyse it with Gemini.
               </CardDescription>
               <div className="mt-3 inline-flex rounded-full border border-border bg-background p-1">
                 <button type="button" onClick={() => setResearchMode("client")} className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${researchMode === "client" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>Client project</button>
@@ -671,14 +652,14 @@ export function DocumentUploadCard({
                 <Button
                   type="button"
                   className="h-12 w-full text-sm font-semibold shadow-sm"
-                  disabled={!result.extracted_text.trim() || uploading || !onResearch}
-                  onClick={handleResearch}
+                  disabled={!result.extracted_text.trim() || uploading || analyzing}
+                  onClick={() => void handleAnalyze()}
                 >
-                  <Search className="h-4 w-4" />
-                  Analyse Online Competitors
+                  {analyzing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                  {analyzing ? "Analysing with Gemini…" : "Analyse with Gemini"}
                 </Button>
                 <p className="mt-2 text-center text-xs text-muted-foreground">
-                  Discover relevant applications, compare their features and uncover opportunities for your project.
+                  Gemini will turn your document into a structured project analysis.
                 </p>
               </div>
             </div>

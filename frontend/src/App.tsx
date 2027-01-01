@@ -113,11 +113,11 @@ export default function App() {
   );
 
   // Landing and analysis state
-  const [currentAnalysis] = useState<DocumentAnalysis | null>(null);
+  const [currentAnalysis, setCurrentAnalysis] = useState<DocumentAnalysis | null>(null);
 
-  const [analysisSourceText] = useState("");
-  const [analysisMode] = useState<IntakeMode>("client");
-  const [analysisFilename] = useState<string | null>(null);
+  const [analysisSourceText, setAnalysisSourceText] = useState("");
+  const [analysisMode, setAnalysisMode] = useState<IntakeMode>("client");
+  const [analysisFilename, setAnalysisFilename] = useState<string | null>(null);
   const [competitorInitialRequest, setCompetitorInitialRequest] = useState<CompetitorAnalysisRequest | null>(null);
   const [pendingIntake, setPendingIntake] = useState<{ text: string; file: File | null; mode: IntakeMode } | null>(null);
 
@@ -171,7 +171,22 @@ export default function App() {
     setPendingIntake(null);
   }, []);
 
-  const handleCompetitorResearch = useCallback((request: CompetitorAnalysisRequest) => {
+  const handleAnalysisComplete = useCallback(async (
+    analysis: DocumentAnalysis,
+    sourceText: string,
+    mode: IntakeMode,
+    filename: string | null,
+  ) => {
+    setCurrentAnalysis(analysis);
+    setAnalysisSourceText(sourceText);
+    setAnalysisMode(mode);
+    setAnalysisFilename(filename);
+    setCompetitorInitialRequest(null);
+    setGlobalNotice(null);
+    window.location.hash = "#/analysis";
+  }, []);
+
+  const handleFindCompetitors = useCallback((request: CompetitorAnalysisRequest) => {
     setCompetitorInitialRequest(request);
     setGlobalNotice(null);
     navigate("competitors");
@@ -403,8 +418,9 @@ export default function App() {
         mode={analysisMode}
         filename={analysisFilename}
         onBack={() => {
-          window.location.hash = "#/";
+          window.location.hash = "#/documents";
         }}
+        onFindCompetitors={handleFindCompetitors}
         onOpenWorkspace={() => {
           navigate("dashboard");
         }}
@@ -549,7 +565,7 @@ export default function App() {
                 initialFile={pendingIntake?.file}
                 initialMode={pendingIntake?.mode}
                 onInitialInputConsumed={handlePendingIntakeConsumed}
-                onResearch={handleCompetitorResearch}
+                onAnalysisComplete={handleAnalysisComplete}
               />
 
             </div>
