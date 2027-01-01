@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { ExternalLink, Lightbulb, Loader2, Search, ShieldAlert, Sparkles, Target } from "lucide-react";
 import { analyzeCompetitors } from "@/api/competitors";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -24,7 +24,6 @@ export function CompetitorsView({ projects, projectsLoading }: Props) {
   const [result, setResult] = useState<CompetitorAnalysis | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const selectedProject = useMemo(() => projects.find((p) => p.id === selectedId) ?? null, [projects, selectedId]);
 
   function loadProject(id: string) {
     setSelectedId(id);
