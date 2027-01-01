@@ -5,6 +5,7 @@ import {
   extractDocumentText,
 } from "@/api/documents";
 import type { DocumentAnalysis } from "@/types/project";
+import type { CompetitorAnalysisRequest } from "@/types/competitor";
 
 type IntakeMode = "client" | "personal";
 type SourceMenu = "text" | "document" | null;
@@ -17,11 +18,12 @@ interface LandingPageProps {
     mode: IntakeMode,
     filename: string | null,
   ) => void;
+  onResearch: (request: CompetitorAnalysisRequest) => void;
 }
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
-export function LandingPage({ onAnalysisComplete }: LandingPageProps) {
+export function LandingPage({ onAnalysisComplete, onResearch }: LandingPageProps) {
   const [mode, setMode] = useState<IntakeMode>("client");
   const [prompt, setPrompt] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -103,6 +105,41 @@ export function LandingPage({ onAnalysisComplete }: LandingPageProps) {
           ? err.message
           : "Unable to read the selected text file.",
       );
+    }
+  }
+
+  async function handleResearch() {
+    if (!prompt.trim() && !file) {
+      setError("Add a project statement or upload a document before researching.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    try {
+      let projectText = prompt.trim();
+      if (file) {
+        setStatus("Reading your document for online research...");
+        const extraction = await extractDocumentText(file);
+        projectText = [projectText, extraction.extracted_text].filter(Boolean).join("\n\n");
+      }
+      if (projectText.trim().length < 20) {
+        throw new Error("Please provide at least 20 characters of project details.");
+      }
+      const filenameTitle = file?.name.replace(/\.[^/.]+$/, "").trim();
+      const firstLine = projectText.split(/\r?\n/).find((line) => line.trim().length >= 3)?.trim();
+      onResearch({
+        project_name: (filenameTitle || firstLine || (mode === "client" ? "Client project" : "Personal idea")).slice(0, 160),
+        mode,
+        project_description: projectText.trim().slice(0, 12000),
+        target_users: null,
+        current_features: [],
+        region: "Global",
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to prepare your project for online research.");
+      setLoading(false);
+      setStatus("");
     }
   }
 
@@ -503,24 +540,35 @@ export function LandingPage({ onAnalysisComplete }: LandingPageProps) {
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleSubmit}
-                  disabled={loading || (!prompt.trim() && !file)}
-                  className="inline-flex min-h-12 items-center justify-center gap-3 rounded-full bg-primary px-7 py-3 text-sm font-bold text-primary-foreground shadow-[var(--shadow-key-primary)] transition hover:bg-[var(--primary-hover)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {loading ? (
-                    <>
-                      <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                      Analysing...
-                    </>
-                  ) : (
-                    <>
-                      Create my brief
-                      <span>→</span>
-                    </>
-                  )}
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={handleSubmit}
+                    disabled={loading || (!prompt.trim() && !file)}
+                    className="inline-flex min-h-12 items-center justify-center gap-3 rounded-full bg-primary px-7 py-3 text-sm font-bold text-primary-foreground shadow-[var(--shadow-key-primary)] transition hover:bg-[var(--primary-hover)] active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {loading ? (
+                      <>
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                        Analysing...
+                      </>
+                    ) : (
+                      <>
+                        Create my brief
+                        <span>→</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleResearch()}
+                    disabled={loading || (!prompt.trim() && !file)}
+                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-primary/30 bg-accent px-5 py-3 text-sm font-bold text-primary transition hover:border-primary hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {mode === "client" ? "Compare with competitors" : "Explore this idea online"}
+                    <span>↗</span>
+                  </button>
+                </div>
               </div>
 
               {loading && (
