@@ -35,6 +35,7 @@ export function CompetitorsView({ projects, projectsLoading, initialRequest, ini
   const [selectedRecommendations, setSelectedRecommendations] = useState<string[]>([]);
   const [savingRecommendations, setSavingRecommendations] = useState(false);
   const [showSavedBrief, setShowSavedBrief] = useState(false);
+  const [startedFromIntake, setStartedFromIntake] = useState(false);
   const selectedProject = projects.find((project) => project.id === selectedId) ?? null;
 
   function toggleRecommendation(name: string) {
@@ -77,6 +78,7 @@ export function CompetitorsView({ projects, projectsLoading, initialRequest, ini
   useEffect(() => {
     if (!initialRequest || handledInitialRequest.current === initialRequest) return;
     handledInitialRequest.current = initialRequest;
+    setStartedFromIntake(true);
     setName(initialRequest.project_name);
     setDescription(initialRequest.project_description);
     setUsers(initialRequest.target_users ?? "");
@@ -126,7 +128,7 @@ export function CompetitorsView({ projects, projectsLoading, initialRequest, ini
       <h2 className="text-[26px] font-bold tracking-tight">Competitor intelligence</h2>
       <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">Choose client comparison to measure a solution against direct competitors, or explore a personal idea to discover related products and feature inspiration.</p>
     </header>
-    <Card className="v2-card order-2 rounded-[16px]">
+    {!startedFromIntake && <Card className="v2-card order-2 rounded-[16px]">
       <CardHeader><CardTitle>Research your idea</CardTitle><CardDescription>Load a saved brief or enter a project manually. Gemini researches online sources for this analysis.</CardDescription></CardHeader>
       <CardContent><form onSubmit={(e) => void submit(e)} className="space-y-4">
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-secondary/60 p-1">
@@ -149,7 +151,9 @@ export function CompetitorsView({ projects, projectsLoading, initialRequest, ini
         <Button type="submit" disabled={loading || name.trim().length < 2 || description.trim().length < 20} className="w-full sm:w-auto">{loading ? <><Loader2 className="h-4 w-4 animate-spin" /> Researching competitors…</> : <><Search className="h-4 w-4" /> Find competitors & opportunities</>}</Button>
         {loading && <p className="text-xs text-muted-foreground">Online research may take up to a minute. Keep this page open while sources are collected and compared.</p>}
       </form></CardContent>
-    </Card>
+    </Card>}
+    {loading && startedFromIntake && <Card className="rounded-[16px] border-primary/15"><CardContent className="flex items-center gap-4 p-6"><div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent text-primary"><Loader2 className="h-5 w-5 animate-spin" /></div><div><h3 className="font-semibold">Researching applications online…</h3><p className="mt-1 text-sm text-muted-foreground">Finding relevant products, comparing capabilities and collecting sources. This can take up to a minute.</p></div></CardContent></Card>}
+    {error && startedFromIntake && <Alert variant="destructive"><ShieldAlert className="h-4 w-4" /><AlertTitle>Online research could not be completed</AlertTitle><AlertDescription>{error}</AlertDescription><Button type="button" variant="outline" className="mt-3" onClick={() => { setStartedFromIntake(false); setError(null); }}>Try another search</Button></Alert>}
     {result && <div className="order-1 space-y-6">
       <Card className="rounded-[16px] border-primary/20 bg-accent/30"><CardHeader><div className="flex items-center gap-2 text-primary"><Sparkles className="h-4 w-4" /><span className="text-xs font-semibold uppercase tracking-wide">Market overview</span></div><CardTitle>{result.project_name}</CardTitle><CardDescription>{result.market_summary}</CardDescription></CardHeader><CardContent className="flex flex-wrap gap-2 text-xs text-muted-foreground"><Badge variant="secondary">{result.competitors.length} competitors found</Badge><Badge variant="secondary">{result.recommendations.length} feature ideas</Badge><span>Researched {new Date(result.researched_at).toLocaleString()}</span></CardContent></Card>
       <section className="space-y-3"><h3 className="text-lg font-semibold">{mode === "client" ? "Direct competitors & client comparison" : "Related products & inspiration"}</h3><div className="grid gap-3 lg:grid-cols-2">{result.competitors.map((c) => <Card key={c.name} className="rounded-[14px]"><CardHeader><div className="flex items-start justify-between gap-3"><div><CardTitle>{c.name}</CardTitle><CardDescription className="mt-1">{c.description}</CardDescription></div>{c.website && <a href={c.website} target="_blank" rel="noreferrer" aria-label={"Visit " + c.name} className="text-primary"><ExternalLink className="h-4 w-4" /></a>}</div></CardHeader><CardContent className="space-y-3 text-sm">
