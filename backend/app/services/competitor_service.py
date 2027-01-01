@@ -1,7 +1,6 @@
 """Google Search-grounded competitor research using Gemini."""
 
 import json
-import re
 from datetime import datetime, timezone
 from typing import Any
 
