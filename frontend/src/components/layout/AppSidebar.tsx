@@ -2,6 +2,7 @@
 import {
   FileUp,
   FolderKanban,
+  Swords,
   LayoutDashboard,
   Plus,
   RefreshCw,
@@ -18,6 +19,7 @@ export type AppView =
   | "projects"
   | "create"
   | "documents"
+  | "competitors"
   | "details";
 
 interface AppSidebarProps {
@@ -73,6 +75,11 @@ export function AppSidebar({
       id: "documents",
       label: "Documents",
       icon: FileUp,
+    },
+    {
+      id: "competitors",
+      label: "Competitors",
+      icon: Swords,
     },
     {
       id: "projects",
