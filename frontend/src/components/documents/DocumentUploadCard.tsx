@@ -155,6 +155,7 @@ export function DocumentUploadCard({
     useState<DocumentExtractionResponse | null>(null);
 
   const [copied, setCopied] = useState(false);
+  const [showFullExtractedText, setShowFullExtractedText] = useState(false);
 
   const [analyzing, setAnalyzing] = useState(false);
   const [analysis, setAnalysis] =
@@ -196,6 +197,7 @@ export function DocumentUploadCard({
     setResult(null);
     setAnalysis(null);
     setCopied(false);
+    setShowFullExtractedText(false);
 
     const validationError = validateClientFile(file);
 
@@ -244,6 +246,7 @@ export function DocumentUploadCard({
     setAnalysisError(null);
     setSaveError(null);
     setAnalysis(null);
+    setShowFullExtractedText(false);
     setResult({
       filename: "Pasted project text",
       file_type: "text",
@@ -320,6 +323,7 @@ export function DocumentUploadCard({
   const handleReset = () => {
     setSelectedFile(null);
     setResult(null);
+    setShowFullExtractedText(false);
     setError(null);
     setProgressValue(0);
     setCopied(false);
@@ -644,12 +648,27 @@ export function DocumentUploadCard({
 
               <div
                 aria-label="Extracted document text preview"
-                className="max-h-56 sm:max-h-64 overflow-y-auto rounded-xl border border-border bg-background/80 p-4 text-sm leading-relaxed whitespace-pre-wrap text-foreground"
+                className={cn(
+                  "rounded-xl border border-border bg-background/80 p-3 text-sm leading-relaxed whitespace-pre-wrap text-foreground transition-[max-height] duration-200 sm:p-4",
+                  showFullExtractedText
+                    ? "max-h-[420px] overflow-y-auto"
+                    : "max-h-28 overflow-hidden",
+                )}
               >
                 {result.extracted_text}
               </div>
 
-              <div className="border-t border-border pt-4">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="mt-1 h-8 px-2 text-xs text-muted-foreground"
+                onClick={() => setShowFullExtractedText((current) => !current)}
+              >
+                {showFullExtractedText ? "Show less" : "Show full extracted text"}
+              </Button>
+
+              <div className="border-t border-border pt-3">
                 <Button
                   type="button"
                   className="w-full"
