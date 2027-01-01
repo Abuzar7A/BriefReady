@@ -60,7 +60,7 @@ export function CompetitorsView({ projects, projectsLoading, initialRequest, onI
           mode,
           project_description: description.trim(),
           target_users: users.trim() || null,
-          current_features: features.split(/\\r?\\n/).map((item) => item.trim()).filter(Boolean).slice(0, 40),
+          current_features: features.split(/\r?\n/).map((item) => item.trim()).filter(Boolean).slice(0, 40),
           region: region.trim() || "Global",
         },
         selected,
