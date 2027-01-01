@@ -1,7 +1,9 @@
+
 """SQLAlchemy ORM model for Module 1: Project creation and intake input."""
 
 import uuid
 from datetime import datetime, timezone
+from typing import Any
 
 from sqlalchemy import DateTime, Integer, JSON, String, Text, Uuid
 from sqlalchemy.dialects.postgresql import JSONB
@@ -40,6 +42,13 @@ class Project(Base):
         JSON().with_variant(JSONB, "postgresql"),
         nullable=False,
         default=list,
+    )
+
+    # Stores the complete structured AI analysis.
+    analysis_data: Mapped[dict[str, Any] | None] = mapped_column(
+        JSON().with_variant(JSONB, "postgresql"),
+        nullable=True,
+        default=None,
     )
 
     budget_min: Mapped[int | None] = mapped_column(Integer, nullable=True)

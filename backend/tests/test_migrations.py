@@ -1,3 +1,4 @@
+
 """Tests verifying Alembic migrations apply cleanly to a fresh database."""
 
 from pathlib import Path
@@ -15,26 +16,49 @@ def test_alembic_upgrade_and_downgrade(tmp_path: Path, monkeypatch) -> None:
     db_url = f"sqlite:///{db_path}"
     monkeypatch.setenv("DATABASE_URL", db_url)
 
-    # Clear cached settings so Alembic env picks up the test DATABASE_URL
     from app.core.config import get_settings
 
     get_settings.cache_clear()
+
     try:
-        alembic_cfg = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+        config_path = Path(__file__).resolve().parents[1] / "alembic.ini"
+        alembic_cfg = Config(str(config_path))
+
+        # Explicitly configure path splitting for this test configuration.
+        alembic_cfg.set_main_option("path_separator", "os")
+
         command.upgrade(alembic_cfg, "head")
 
         engine = build_engine(db_url)
-        inspector = inspect(engine)
-        assert "projects" in inspector.get_table_names()
-        columns = {col["name"] for col in inspector.get_columns("projects")}
-        assert {"id", "title", "raw_idea", "objectives", "constraints", "budget_min", "budget_max"} <= columns
-        engine.dispose()
+        try:
+            inspector = inspect(engine)
+            assert "projects" in inspector.get_table_names()
+
+            columns = {
+                column["name"]
+                for column in inspector.get_columns("projects")
+            }
+
+            assert {
+                "id",
+                "title",
+                "raw_idea",
+                "objectives",
+                "constraints",
+                "budget_min",
+                "budget_max",
+            } <= columns
+        finally:
+            engine.dispose()
 
         command.downgrade(alembic_cfg, "base")
 
         engine_after = build_engine(db_url)
-        inspector_after = inspect(engine_after)
-        assert "projects" not in inspector_after.get_table_names()
-        engine_after.dispose()
+        try:
+            inspector_after = inspect(engine_after)
+            assert "projects" not in inspector_after.get_table_names()
+        finally:
+            engine_after.dispose()
+
     finally:
         get_settings.cache_clear()

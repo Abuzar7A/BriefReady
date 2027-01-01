@@ -1,3 +1,4 @@
+
 import {
   FileUp,
   FolderKanban,
@@ -7,6 +8,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { HealthResponse, ProjectRead } from "@/types/project";
@@ -59,7 +61,7 @@ export function AppSidebar({
   const navItems: Array<{
     id: Exclude<AppView, "details">;
     label: string;
-    icon: typeof LayoutDashboard;
+    icon: typeof FileUp;
     badge?: string;
   }> = [
     {
@@ -68,15 +70,15 @@ export function AppSidebar({
       icon: LayoutDashboard,
     },
     {
+      id: "documents",
+      label: "Documents",
+      icon: FileUp,
+    },
+    {
       id: "projects",
       label: "My briefs",
       icon: FolderKanban,
       badge: String(totalProjects),
-    },
-    {
-      id: "documents",
-      label: "Documents",
-      icon: FileUp,
     },
   ];
 
@@ -87,7 +89,6 @@ export function AppSidebar({
 
   const renderContent = (isRail: boolean) => (
     <div className="flex h-full flex-col overflow-hidden bg-card text-foreground">
-      {/* Brand header */}
       <div
         className={cn(
           "flex h-[60px] shrink-0 items-center gap-2.5",
@@ -97,6 +98,7 @@ export function AppSidebar({
         <div className="grid h-7 w-7 shrink-0 place-items-center rounded-[9px] bg-primary text-primary-foreground shadow-[var(--shadow-key-primary)]">
           <Sparkles className="h-3.5 w-3.5" />
         </div>
+
         {!isRail && (
           <div className="min-w-0 flex-1">
             <div className="truncate text-[17px] leading-none font-bold tracking-tight text-foreground">
@@ -104,6 +106,7 @@ export function AppSidebar({
             </div>
           </div>
         )}
+
         {!isRail && (
           <button
             type="button"
@@ -116,7 +119,6 @@ export function AppSidebar({
         )}
       </div>
 
-      {/* Primary New brief CTA (matching v0 .sb-new) */}
       <div className={cn("shrink-0 pb-3", isRail ? "px-3" : "px-3 pt-1")}>
         <Button
           type="button"
@@ -132,12 +134,15 @@ export function AppSidebar({
         </Button>
       </div>
 
-      {/* Primary Navigation */}
-      <nav aria-label="Primary navigation" className="flex-1 overflow-y-auto px-3">
+      <nav
+        aria-label="Primary navigation"
+        className="flex-1 overflow-y-auto px-3"
+      >
         <ul className="space-y-0.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeView === item.id;
+
             return (
               <li key={item.id}>
                 <button
@@ -159,11 +164,13 @@ export function AppSidebar({
                       isActive ? "text-primary" : "text-muted-foreground",
                     )}
                   />
+
                   {!isRail && (
                     <>
                       <span className="min-w-0 flex-1 truncate text-left">
                         {item.label}
                       </span>
+
                       {item.badge !== undefined && (
                         <span
                           className={cn(
@@ -184,7 +191,6 @@ export function AppSidebar({
           })}
         </ul>
 
-        {/* Recent projects list (matching v0 .nav-label + .dot) */}
         {recentProjects.length > 0 && (
           <div className="mt-4">
             {!isRail && (
@@ -192,10 +198,13 @@ export function AppSidebar({
                 Recent
               </div>
             )}
+
             <ul className="space-y-0.5">
               {recentProjects.map((project) => {
                 const isSelected =
-                  activeView === "details" && selectedProject?.id === project.id;
+                  activeView === "details" &&
+                  selectedProject?.id === project.id;
+
                 return (
                   <li key={project.id}>
                     <button
@@ -222,11 +231,13 @@ export function AppSidebar({
                           getCompletenessDot(project.intake_completeness),
                         )}
                       />
+
                       {!isRail && (
                         <>
                           <span className="min-w-0 flex-1 truncate text-left">
                             {project.title}
                           </span>
+
                           <span className="text-xs font-medium text-muted-foreground tabular-nums">
                             {project.intake_completeness}
                           </span>
@@ -241,7 +252,6 @@ export function AppSidebar({
         )}
       </nav>
 
-        {/* Footer backend status (matching v0 .sb-foot) */}
       <div className="mt-auto shrink-0 border-t border-border px-3 py-2.5">
         {isRail ? (
           <button
@@ -263,7 +273,8 @@ export function AppSidebar({
                 "h-2.5 w-2.5 rounded-full",
                 healthLoading
                   ? "bg-warn"
-                  : health?.status === "ok" && health.database === "connected"
+                  : health?.status === "ok" &&
+                      health.database === "connected"
                     ? "bg-ok v2-pulse"
                     : "bg-miss",
               )}
@@ -277,11 +288,13 @@ export function AppSidebar({
                   "h-2 w-2 shrink-0 rounded-full",
                   healthLoading
                     ? "bg-warn"
-                    : health?.status === "ok" && health.database === "connected"
+                    : health?.status === "ok" &&
+                        health.database === "connected"
                       ? "bg-ok v2-pulse"
                       : "bg-miss",
                 )}
               />
+
               <span className="truncate font-medium text-foreground">
                 {healthLoading
                   ? "Checking API…"
@@ -290,6 +303,7 @@ export function AppSidebar({
                     : "API offline"}
               </span>
             </div>
+
             <button
               type="button"
               onClick={onRefreshHealth}
@@ -299,7 +313,10 @@ export function AppSidebar({
               className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-50 cursor-pointer"
             >
               <RefreshCw
-                className={cn("h-3.5 w-3.5", healthLoading && "animate-spin")}
+                className={cn(
+                  "h-3.5 w-3.5",
+                  healthLoading && "animate-spin",
+                )}
               />
             </button>
           </div>
@@ -310,17 +327,17 @@ export function AppSidebar({
 
   return (
     <>
-      {/* Desktop persistent collapsible sidebar */}
       <aside
         className={cn(
           "hidden shrink-0 border-r border-border transition-[width] duration-300 ease-[var(--ease-v2)] lg:block",
           collapsed ? "w-[72px]" : "w-[248px]",
         )}
       >
-        <div className="sticky top-0 h-screen">{renderContent(collapsed)}</div>
+        <div className="sticky top-0 h-screen">
+          {renderContent(collapsed)}
+        </div>
       </aside>
 
-      {/* Mobile slide-over drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
@@ -328,6 +345,7 @@ export function AppSidebar({
             onClick={onCloseMobile}
             aria-hidden="true"
           />
+
           <aside className="relative z-10 h-full w-72 max-w-[85vw] shadow-2xl">
             {renderContent(false)}
           </aside>

@@ -1,26 +1,7 @@
-"""FastAPI router for Phase 2: PDF/DOCX document ingestion."""
-
-from fastapi import APIRouter, File, UploadFile
-
-from app.schemas.document import DocumentExtractionResponse
-from app.services.document_service import extract_document
-
-router = APIRouter(prefix="/documents", tags=["documents"])
-
-
-@router.post(
-    "/extract",
-    response_model=DocumentExtractionResponse,
-    summary="Extract text from an uploaded PDF or DOCX document",
-)
-async def extract_document_text(
-    file: UploadFile = File(...),
-) -> DocumentExtractionResponse:
-    """Validate and extract text from a .pdf or .docx upload without executing or storing it."""
-    return await extract_document(file)
-
 
 """FastAPI router for document ingestion and AI analysis."""
+
+import logging
 
 from fastapi import APIRouter, File, HTTPException, UploadFile
 
@@ -28,6 +9,8 @@ from app.schemas.analysis import DocumentAnalysis, DocumentAnalysisRequest
 from app.schemas.document import DocumentExtractionResponse
 from app.services.analysis_service import analyze_document
 from app.services.document_service import extract_document
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 
@@ -58,7 +41,10 @@ def analyze_document_text(
         return analyze_document(request.document_text)
 
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(
+            status_code=422,
+            detail=str(exc),
+        ) from exc
 
     except RuntimeError as exc:
         raise HTTPException(
@@ -67,6 +53,7 @@ def analyze_document_text(
         ) from exc
 
     except Exception as exc:
+        logger.exception("Gemini document analysis failed")
         raise HTTPException(
             status_code=502,
             detail="Gemini analysis failed. Please try again.",

@@ -1,3 +1,4 @@
+
 """Custom domain exceptions and centralized FastAPI exception handlers."""
 
 import logging
@@ -37,7 +38,11 @@ class DocumentProcessingError(Exception):
         super().__init__(message)
 
 
-def _error_payload(code: str, message: str, details: Any = None) -> dict[str, Any]:
+def _error_payload(
+    code: str,
+    message: str,
+    details: Any = None,
+) -> dict[str, Any]:
     """Build a consistent JSON error payload."""
     payload: dict[str, Any] = {
         "detail": message,
@@ -46,8 +51,10 @@ def _error_payload(code: str, message: str, details: Any = None) -> dict[str, An
             "message": message,
         },
     }
+
     if details is not None:
         payload["error"]["details"] = details
+
     return payload
 
 
@@ -56,7 +63,8 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(ProjectNotFoundError)
     async def handle_project_not_found(
-        _request: Request, exc: ProjectNotFoundError
+        _request: Request,
+        exc: ProjectNotFoundError,
     ) -> JSONResponse:
         return JSONResponse(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -65,16 +73,22 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(DomainValidationError)
     async def handle_domain_validation(
-        _request: Request, exc: DomainValidationError
+        _request: Request,
+        exc: DomainValidationError,
     ) -> JSONResponse:
         return JSONResponse(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            content=_error_payload("DOMAIN_VALIDATION_ERROR", exc.message, exc.details),
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            content=_error_payload(
+                "DOMAIN_VALIDATION_ERROR",
+                exc.message,
+                exc.details,
+            ),
         )
 
     @app.exception_handler(DocumentProcessingError)
     async def handle_document_processing(
-        _request: Request, exc: DocumentProcessingError
+        _request: Request,
+        exc: DocumentProcessingError,
     ) -> JSONResponse:
         return JSONResponse(
             status_code=exc.status_code,
@@ -83,7 +97,8 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def handle_request_validation(
-        _request: Request, exc: RequestValidationError
+        _request: Request,
+        exc: RequestValidationError,
     ) -> JSONResponse:
         errors = [
             {
@@ -93,8 +108,9 @@ def register_exception_handlers(app: FastAPI) -> None:
             }
             for err in exc.errors()
         ]
+
         return JSONResponse(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             content=_error_payload(
                 "VALIDATION_ERROR",
                 "Request validation failed. Please review the highlighted fields.",
@@ -103,17 +119,33 @@ def register_exception_handlers(app: FastAPI) -> None:
         )
 
     @app.exception_handler(HTTPException)
-    async def handle_http_exception(_request: Request, exc: HTTPException) -> JSONResponse:
-        message = exc.detail if isinstance(exc.detail, str) else "Request failed."
+    async def handle_http_exception(
+        _request: Request,
+        exc: HTTPException,
+    ) -> JSONResponse:
+        message = (
+            exc.detail
+            if isinstance(exc.detail, str)
+            else "Request failed."
+        )
         details = None if isinstance(exc.detail, str) else exc.detail
+
         return JSONResponse(
             status_code=exc.status_code,
-            content=_error_payload(f"HTTP_{exc.status_code}", message, details),
+            content=_error_payload(
+                f"HTTP_{exc.status_code}",
+                message,
+                details,
+            ),
         )
 
     @app.exception_handler(Exception)
-    async def handle_unexpected_error(_request: Request, exc: Exception) -> JSONResponse:
+    async def handle_unexpected_error(
+        _request: Request,
+        exc: Exception,
+    ) -> JSONResponse:
         logger.exception("Unhandled backend exception: %s", exc)
+
         return JSONResponse(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             content=_error_payload(

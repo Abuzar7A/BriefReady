@@ -1,10 +1,18 @@
+
 """Pydantic v2 schemas and deterministic validation for Module 1 projects."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    computed_field,
+    field_validator,
+    model_validator,
+)
 
 ProjectStatus = Literal["draft", "intake_complete", "archived"]
 ProjectStage = Literal[
@@ -19,6 +27,8 @@ ProjectStage = Literal[
 ProjectCategoryHint = Literal["academic", "startup", "small_business", "enterprise"]
 CurrencyCode = Literal["USD", "EUR", "GBP", "INR", "CAD", "AUD"]
 
+MAX_RAW_IDEA_LENGTH = 100_000
+
 
 def _clean_optional_text(value: str | None) -> str | None:
     """Trim whitespace and convert blank strings to None."""
@@ -32,8 +42,10 @@ def _clean_string_list(items: list[str] | None) -> list[str] | None:
     """Trim string items, drop blanks, and preserve order without duplicates."""
     if items is None:
         return None
+
     seen: set[str] = set()
     cleaned: list[str] = []
+
     for item in items:
         trimmed = item.strip()
         if not trimmed or trimmed in seen:
@@ -42,8 +54,10 @@ def _clean_string_list(items: list[str] | None) -> list[str] | None:
             raise ValueError("Each item must be 300 characters or fewer.")
         seen.add(trimmed)
         cleaned.append(trimmed)
+
     if len(cleaned) > 25:
         raise ValueError("A maximum of 25 items is allowed.")
+
     return cleaned
 
 
@@ -61,8 +75,10 @@ def calculate_intake_completeness(
 ) -> int:
     """Deterministically score intake readiness from 0 to 100."""
     score = 0
+
     if len(title.strip()) >= 3:
         score += 15
+
     idea_len = len(raw_idea.strip())
     if idea_len >= 120:
         score += 25
@@ -70,6 +86,7 @@ def calculate_intake_completeness(
         score += 18
     elif idea_len >= 10:
         score += 10
+
     if problem_statement and len(problem_statement.strip()) >= 10:
         score += 15
     if target_users and len(target_users.strip()) >= 5:
@@ -82,6 +99,7 @@ def calculate_intake_completeness(
         score += 5
     if target_timeline_weeks is not None:
         score += 5
+
     return min(score, 100)
 
 
@@ -90,11 +108,14 @@ class ProjectCreate(BaseModel):
 
     title: str = Field(..., min_length=3, max_length=200)
     client_name: str | None = Field(default=None, max_length=160)
-    raw_idea: str = Field(..., min_length=10, max_length=15000)
+    raw_idea: str = Field(
+        ..., min_length=10, max_length=MAX_RAW_IDEA_LENGTH
+    )
     problem_statement: str | None = Field(default=None, max_length=5000)
     target_users: str | None = Field(default=None, max_length=2000)
     objectives: list[str] = Field(default_factory=list)
     constraints: list[str] = Field(default_factory=list)
+    analysis_data: dict[str, Any] | None = None
     budget_min: int | None = Field(default=None, ge=0, le=100_000_000)
     budget_max: int | None = Field(default=None, ge=0, le=100_000_000)
     currency: CurrencyCode = "USD"
@@ -135,11 +156,14 @@ class ProjectUpdate(BaseModel):
 
     title: str | None = Field(default=None, min_length=3, max_length=200)
     client_name: str | None = Field(default=None, max_length=160)
-    raw_idea: str | None = Field(default=None, min_length=10, max_length=15000)
+    raw_idea: str | None = Field(
+        default=None, min_length=10, max_length=MAX_RAW_IDEA_LENGTH
+    )
     problem_statement: str | None = Field(default=None, max_length=5000)
     target_users: str | None = Field(default=None, max_length=2000)
     objectives: list[str] | None = None
     constraints: list[str] | None = None
+    analysis_data: dict[str, Any] | None = None
     budget_min: int | None = Field(default=None, ge=0, le=100_000_000)
     budget_max: int | None = Field(default=None, ge=0, le=100_000_000)
     currency: CurrencyCode | None = None
@@ -150,10 +174,12 @@ class ProjectUpdate(BaseModel):
 
     @field_validator("title", "raw_idea", mode="before")
     @classmethod
-    def _strip_if_present(cls, value: str | None) -> str | None:
-        if isinstance(value, str):
-            return value.strip()
-        return value
+    def _validate_required_update_fields(cls, value: str | None) -> str:
+        """Reject explicit nulls for required database fields."""
+        if value is None:
+            raise ValueError("This field cannot be null.")
+
+        return value.strip()
 
     @field_validator("client_name", "problem_statement", "target_users", mode="before")
     @classmethod
@@ -189,6 +215,7 @@ class ProjectRead(BaseModel):
     target_users: str | None
     objectives: list[str]
     constraints: list[str]
+    analysis_data: dict[str, Any] | None
     budget_min: int | None
     budget_max: int | None
     currency: str
@@ -202,7 +229,7 @@ class ProjectRead(BaseModel):
     @computed_field
     @property
     def intake_completeness(self) -> int:
-        """Deterministic intake completeness percentage (0-100)."""
+        """Deterministically score intake completeness from 0 to 100."""
         return calculate_intake_completeness(
             title=self.title,
             raw_idea=self.raw_idea,

@@ -27,6 +27,29 @@ export interface HealthResponse {
   timestamp: string;
 }
 
+export type AnalysisClassification = "explicit" | "inferred";
+export type AnalysisConfidence = "high" | "medium" | "low";
+
+export interface AnalysisPoint {
+  text: string;
+  classification: AnalysisClassification;
+  evidence: string | null;
+  confidence: AnalysisConfidence;
+}
+
+export interface DocumentAnalysis {
+  executive_summary: string;
+  core_problem: AnalysisPoint[];
+  objectives: AnalysisPoint[];
+  functional_requirements: AnalysisPoint[];
+  non_functional_requirements: AnalysisPoint[];
+  stakeholders: AnalysisPoint[];
+  technical_constraints: AnalysisPoint[];
+  assumptions: AnalysisPoint[];
+  risks: AnalysisPoint[];
+  success_criteria: AnalysisPoint[];
+}
+
 export interface ProjectRead {
   id: string;
   title: string;
@@ -46,6 +69,7 @@ export interface ProjectRead {
   created_at: string;
   updated_at: string;
   intake_completeness: number;
+  analysis_data: DocumentAnalysis | null;
 }
 
 export interface ProjectCreatePayload {
@@ -62,6 +86,7 @@ export interface ProjectCreatePayload {
   target_timeline_weeks?: number | null;
   category_hint?: ProjectCategoryHint | null;
   status?: ProjectStatus;
+  analysis_data?: DocumentAnalysis | null;
 }
 
 export type ProjectUpdatePayload = Partial<ProjectCreatePayload> & {
@@ -89,29 +114,6 @@ export interface DocumentExtractionResponse {
   extracted_text: string;
   character_count: number;
   processing_status: "completed";
-}
-
-export type AnalysisClassification = "explicit" | "inferred";
-export type AnalysisConfidence = "high" | "medium" | "low";
-
-export interface AnalysisPoint {
-  text: string;
-  classification: AnalysisClassification;
-  evidence: string | null;
-  confidence: AnalysisConfidence;
-}
-
-export interface DocumentAnalysis {
-  executive_summary: string;
-  core_problem: AnalysisPoint[];
-  objectives: AnalysisPoint[];
-  functional_requirements: AnalysisPoint[];
-  non_functional_requirements: AnalysisPoint[];
-  stakeholders: AnalysisPoint[];
-  technical_constraints: AnalysisPoint[];
-  assumptions: AnalysisPoint[];
-  risks: AnalysisPoint[];
-  success_criteria: AnalysisPoint[];
 }
 
 export interface DocumentAnalysisRequest {

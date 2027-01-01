@@ -1,3 +1,4 @@
+
 """Comprehensive tests for Module 1: Project creation, input validation, and CRUD."""
 
 from uuid import uuid4
@@ -61,7 +62,6 @@ def test_create_project_and_deterministic_completeness(client: TestClient) -> No
     assert data["current_stage"] == "intake"
     assert data["intake_completeness"] == 100
 
-    # Verify DB persistence via GET by ID
     fetched = client.get(f"/api/v1/projects/{data['id']}")
     assert fetched.status_code == 200
     assert fetched.json()["id"] == data["id"]
@@ -85,11 +85,12 @@ def test_create_minimal_draft_project_normalizes_whitespace(client: TestClient) 
     assert data["client_name"] is None
     assert data["objectives"] == ["Match students"]
     assert data["status"] == "draft"
-    # 15 (title) + 18 (raw_idea len 74 >= 40) + 10 (objectives) = 43
     assert data["intake_completeness"] == 43
 
 
-def test_create_project_rejects_invalid_budget_range_and_short_inputs(client: TestClient) -> None:
+def test_create_project_rejects_invalid_budget_range_and_short_inputs(
+    client: TestClient,
+) -> None:
     """Validation rejects inverted budget ranges and overly short required inputs."""
     bad_budget = client.post(
         "/api/v1/projects",
@@ -140,7 +141,6 @@ def test_partial_update_and_cross_field_budget_validation(client: TestClient) ->
     created = client.post("/api/v1/projects", json=_sample_payload()).json()
     project_id = created["id"]
 
-    # Partial update setting budget_min higher than existing budget_max (35000) fails cleanly
     invalid_patch = client.patch(
         f"/api/v1/projects/{project_id}",
         json={"budget_min": 40000},
@@ -162,6 +162,49 @@ def test_partial_update_and_cross_field_budget_validation(client: TestClient) ->
     assert updated["budget_max"] == 45000
 
 
+def test_update_rejects_null_for_required_fields(client: TestClient) -> None:
+    """PATCH must not allow required database fields to be set to null."""
+    created = client.post("/api/v1/projects", json=_sample_payload())
+    assert created.status_code == 201
+
+    project_id = created.json()["id"]
+    original_title = created.json()["title"]
+    original_raw_idea = created.json()["raw_idea"]
+
+    for payload in ({"title": None}, {"raw_idea": None}):
+        response = client.patch(
+            f"/api/v1/projects/{project_id}",
+            json=payload,
+        )
+
+        assert response.status_code == 422
+        assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+    # Confirm failed requests did not damage the stored project.
+    fetched = client.get(f"/api/v1/projects/{project_id}")
+    assert fetched.status_code == 200
+    assert fetched.json()["title"] == original_title
+    assert fetched.json()["raw_idea"] == original_raw_idea
+
+
+def test_empty_patch_keeps_project_unchanged(client: TestClient) -> None:
+    """An empty PATCH should return the existing project without changing its data."""
+    created = client.post("/api/v1/projects", json=_sample_payload())
+    assert created.status_code == 201
+
+    project_id = created.json()["id"]
+
+    response = client.patch(
+        f"/api/v1/projects/{project_id}",
+        json={},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["id"] == project_id
+    assert response.json()["title"] == created.json()["title"]
+    assert response.json()["raw_idea"] == created.json()["raw_idea"]
+
+
 def test_delete_project_and_not_found_handling(client: TestClient) -> None:
     """Deleting a project removes it from DB and subsequent GET returns 404."""
     created = client.post("/api/v1/projects", json=_sample_payload()).json()
@@ -176,3 +219,11 @@ def test_delete_project_and_not_found_handling(client: TestClient) -> None:
 
     missing_res = client.get(f"/api/v1/projects/{uuid4()}")
     assert missing_res.status_code == 404
+
+
+def test_invalid_project_id_returns_validation_error(client: TestClient) -> None:
+    """Malformed UUID path parameters should return a structured validation response."""
+    response = client.get("/api/v1/projects/not-a-valid-uuid")
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"

@@ -1,4 +1,6 @@
+
 import { useCallback, useEffect, useState } from "react";
+
 import {
   checkHealth,
   createProject,
@@ -7,46 +9,75 @@ import {
   listProjects,
   updateProject,
 } from "@/api/projects";
+
 import { AppSidebar, type AppView } from "@/components/layout/AppSidebar";
 import { MobileTabBar } from "@/components/layout/MobileTabBar";
 import { TopBar } from "@/components/layout/TopBar";
+
 import { DocumentUploadCard } from "@/components/documents/DocumentUploadCard";
+import { LandingPage } from "@/components/landing/landingpage";
+import { AnalysisResults } from "@/components/results/Analysisresult";
+
 import { DashboardView } from "@/components/projects/DashboardView";
 import { ProjectDetailsView } from "@/components/projects/ProjectDetailsView";
 import { ProjectForm } from "@/components/projects/ProjectForm";
 import { ProjectsListView } from "@/components/projects/ProjectsListView";
+
 import { Alert, AlertDescription } from "@/components/ui/alert";
+
 import type {
+  DocumentAnalysis,
   HealthResponse,
   ProjectCreatePayload,
   ProjectRead,
   ProjectUpdatePayload,
 } from "@/types/project";
 
+type IntakeMode = "client" | "personal";
+type PageView = AppView | "landing" | "analysis";
+
 interface RouteState {
-  view: AppView;
+  view: PageView;
   projectId: string | null;
 }
 
 function parseHashRoute(hash: string): RouteState {
   const cleaned = hash.replace(/^#/, "").replace(/\/+$/, "");
-  if (!cleaned || cleaned === "/" || cleaned === "/dashboard") {
+
+  if (!cleaned || cleaned === "/") {
+    return { view: "landing", projectId: null };
+  }
+
+  if (cleaned === "/analysis") {
+    return { view: "analysis", projectId: null };
+  }
+
+  if (cleaned === "/dashboard") {
     return { view: "dashboard", projectId: null };
   }
+
   if (cleaned === "/projects/new") {
     return { view: "create", projectId: null };
   }
+
   if (cleaned === "/projects") {
     return { view: "projects", projectId: null };
   }
+
   if (cleaned === "/documents") {
     return { view: "documents", projectId: null };
   }
+
   const detailMatch = cleaned.match(/^\/projects\/([^/]+)$/);
+
   if (detailMatch) {
-    return { view: "details", projectId: decodeURIComponent(detailMatch[1]) };
+    return {
+      view: "details",
+      projectId: decodeURIComponent(detailMatch[1]),
+    };
   }
-  return { view: "dashboard", projectId: null };
+
+  return { view: "landing", projectId: null };
 }
 
 function buildHash(view: AppView, projectId?: string | null): string {
@@ -58,7 +89,9 @@ function buildHash(view: AppView, projectId?: string | null): string {
     case "documents":
       return "#/documents";
     case "details":
-      return projectId ? `#/projects/${encodeURIComponent(projectId)}` : "#/projects";
+      return projectId
+        ? `#/projects/${encodeURIComponent(projectId)}`
+        : "#/projects";
     case "dashboard":
     default:
       return "#/dashboard";
@@ -69,59 +102,92 @@ export default function App() {
   const [route, setRoute] = useState<RouteState>(() =>
     parseHashRoute(window.location.hash),
   );
+
+  // Landing and analysis state
+  const [currentAnalysis, setCurrentAnalysis] =
+    useState<DocumentAnalysis | null>(null);
+
+  const [analysisSourceText, setAnalysisSourceText] = useState("");
+  const [analysisMode, setAnalysisMode] = useState<IntakeMode>("client");
+  const [analysisFilename, setAnalysisFilename] = useState<string | null>(null);
+
+  // Workspace UI state
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
+  // Backend health state
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [healthLoading, setHealthLoading] = useState(true);
   const [healthError, setHealthError] = useState<string | null>(null);
 
+  // Projects state
   const [projects, setProjects] = useState<ProjectRead[]>([]);
   const [totalProjects, setTotalProjects] = useState(0);
   const [projectsLoading, setProjectsLoading] = useState(true);
   const [projectsError, setProjectsError] = useState<string | null>(null);
   const [projectsRefreshToken, setProjectsRefreshToken] = useState(0);
 
-  const [selectedProject, setSelectedProject] = useState<ProjectRead | null>(
-    null,
-  );
+  // Selected project state
+  const [selectedProject, setSelectedProject] =
+    useState<ProjectRead | null>(null);
+
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
 
   const [globalNotice, setGlobalNotice] = useState<string | null>(null);
 
-  const navigate = useCallback((view: AppView, projectId?: string | null) => {
-    const nextHash = buildHash(view, projectId);
-    if (window.location.hash !== nextHash) {
-      window.location.hash = nextHash;
-    } else {
-      setRoute({ view, projectId: projectId ?? null });
-    }
-  }, []);
+  // Workspace navigation
+  const navigate = useCallback(
+    (view: AppView, projectId?: string | null) => {
+      const nextHash = buildHash(view, projectId);
 
+      if (window.location.hash !== nextHash) {
+        window.location.hash = nextHash;
+      } else {
+        setRoute({ view, projectId: projectId ?? null });
+      }
+    },
+    [],
+  );
+
+  // Handle browser navigation
   useEffect(() => {
     const onHashChange = () => {
       setRoute(parseHashRoute(window.location.hash));
     };
+
     window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+
+    return () => {
+      window.removeEventListener("hashchange", onHashChange);
+    };
   }, []);
 
+  // Keyboard shortcut: Ctrl/Cmd + K
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        event.key.toLowerCase() === "k"
+      ) {
         event.preventDefault();
         setGlobalNotice(null);
         navigate("projects");
       }
     };
+
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [navigate]);
 
+  // Backend health
   const loadHealth = useCallback(async () => {
     setHealthLoading(true);
     setHealthError(null);
+
     try {
       const result = await checkHealth();
       setHealth(result);
@@ -135,9 +201,11 @@ export default function App() {
     }
   }, []);
 
+  // Load projects
   const loadWorkspaceProjects = useCallback(async () => {
     setProjectsLoading(true);
     setProjectsError(null);
+
     try {
       const result = await listProjects({ limit: 100 });
       setProjects(result.items);
@@ -156,9 +224,11 @@ export default function App() {
     void loadWorkspaceProjects();
   }, [loadHealth, loadWorkspaceProjects]);
 
+  // Load individual project
   const loadProjectDetail = useCallback(async (projectId: string) => {
     setDetailLoading(true);
     setDetailError(null);
+
     try {
       const record = await getProject(projectId);
       setSelectedProject(record);
@@ -178,6 +248,67 @@ export default function App() {
     }
   }, [route.view, route.projectId, loadProjectDetail]);
 
+  // Analyze and automatically save the completed brief
+  const handleAnalysisComplete = useCallback(
+    async (
+      analysis: DocumentAnalysis,
+      sourceText: string,
+      mode: IntakeMode,
+      filename: string | null,
+    ): Promise<void> => {
+      const filenameTitle = filename
+        ? filename.replace(/\.[^/.]+$/, "").trim()
+        : "";
+
+      const firstLine = sourceText
+        .split(/\r?\n/)
+        .find((line) => line.trim().length >= 3)
+        ?.trim();
+
+      const title = (
+        filenameTitle || firstLine || "New project brief"
+      ).slice(0, 200);
+
+      const payload: ProjectCreatePayload = {
+        title,
+        raw_idea: sourceText,
+        problem_statement:
+          analysis.core_problem
+            .map((point) => point.text)
+            .join("\n")
+            .slice(0, 5000) || null,
+        target_users:
+          analysis.stakeholders
+            .map((point) => point.text)
+            .join("\n")
+            .slice(0, 2000) || null,
+        objectives: analysis.objectives.map((point) => point.text),
+        constraints: [
+          ...analysis.technical_constraints,
+          ...analysis.non_functional_requirements,
+        ].map((point) => point.text),
+        analysis_data: analysis,
+        status: "intake_complete",
+      };
+
+      // Save to backend before navigating to the results page.
+      const created = await createProject(payload);
+
+      setSelectedProject(created);
+      setCurrentAnalysis(analysis);
+      setAnalysisSourceText(sourceText);
+      setAnalysisMode(mode);
+      setAnalysisFilename(filename);
+
+      await loadWorkspaceProjects();
+      setProjectsRefreshToken((token) => token + 1);
+
+      window.location.hash = "#/analysis";
+    },
+    [loadWorkspaceProjects],
+  );
+
+  // Open project
   const handleOpenProject = useCallback(
     (project: ProjectRead) => {
       setGlobalNotice(null);
@@ -188,44 +319,56 @@ export default function App() {
     [navigate],
   );
 
+  // Create project
   const handleCreateProject = useCallback(
     async (payload: ProjectCreatePayload): Promise<ProjectRead> => {
       const created = await createProject(payload);
+
       await loadWorkspaceProjects();
       setProjectsRefreshToken((token) => token + 1);
+
       return created;
     },
     [loadWorkspaceProjects],
   );
 
+  // Update project
   const handleUpdateProject = useCallback(
     async (
       projectId: string,
       payload: ProjectUpdatePayload,
     ): Promise<ProjectRead> => {
       const updated = await updateProject(projectId, payload);
+
       setSelectedProject(updated);
+
       setProjects((prev) =>
         prev.map((item) => (item.id === updated.id ? updated : item)),
       );
+
       setProjectsRefreshToken((token) => token + 1);
+
       return updated;
     },
     [],
   );
 
+  // Delete project
   const handleDeleteProject = useCallback(
     async (projectId: string): Promise<void> => {
       await deleteProject(projectId);
+
       if (selectedProject?.id === projectId) {
         setSelectedProject(null);
       }
+
       await loadWorkspaceProjects();
       setProjectsRefreshToken((token) => token + 1);
     },
     [loadWorkspaceProjects, selectedProject?.id],
   );
 
+  // Sidebar navigation
   const handleNavigateTab = useCallback(
     (view: Exclude<AppView, "details">) => {
       setGlobalNotice(null);
@@ -234,6 +377,38 @@ export default function App() {
     [navigate],
   );
 
+  // Landing page
+  if (route.view === "landing") {
+    return (
+      <LandingPage onAnalysisComplete={handleAnalysisComplete} />
+    );
+  }
+
+  // Analysis results page
+  if (route.view === "analysis") {
+    if (!currentAnalysis) {
+      return (
+        <LandingPage onAnalysisComplete={handleAnalysisComplete} />
+      );
+    }
+
+    return (
+      <AnalysisResults
+        analysis={currentAnalysis}
+        sourceText={analysisSourceText}
+        mode={analysisMode}
+        filename={analysisFilename}
+        onBack={() => {
+          window.location.hash = "#/";
+        }}
+        onOpenWorkspace={() => {
+          navigate("dashboard");
+        }}
+      />
+    );
+  }
+
+  // Existing workspace pages
   return (
     <div className="flex min-h-screen bg-background text-foreground">
       <AppSidebar
@@ -262,7 +437,9 @@ export default function App() {
         <TopBar
           activeView={route.view}
           selectedProjectTitle={
-            route.view === "details" ? selectedProject?.title : undefined
+            route.view === "details"
+              ? selectedProject?.title
+              : undefined
           }
           sidebarCollapsed={sidebarCollapsed}
           onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
@@ -283,6 +460,7 @@ export default function App() {
                   <AlertDescription className="mt-0">
                     {globalNotice}
                   </AlertDescription>
+
                   <button
                     type="button"
                     onClick={() => setGlobalNotice(null)}
@@ -315,6 +493,7 @@ export default function App() {
                 navigate("projects");
               }}
               onOpenProject={handleOpenProject}
+              onAnalysisComplete={handleAnalysisComplete}
             />
           )}
 
@@ -352,11 +531,16 @@ export default function App() {
                 <h2 className="text-[26px] leading-tight font-bold tracking-tight text-foreground">
                   Documents &amp; AI Analysis
                 </h2>
+
                 <p className="text-[13px] text-muted-foreground">
-                  Upload a PDF or DOCX specification (up to 10 MB) to extract text and run structured Gemini analysis.
+                  Upload a PDF or DOCX specification (up to 10 MB) to extract
+                  text and run structured Gemini analysis.
                 </p>
               </div>
-              <DocumentUploadCard />
+
+              <DocumentUploadCard
+                onAnalysisComplete={handleAnalysisComplete}
+              />
             </div>
           )}
 

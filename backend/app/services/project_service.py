@@ -1,3 +1,4 @@
+
 """Business logic for Module 1: Project creation, retrieval, updates, and deletion."""
 
 from uuid import UUID
@@ -20,6 +21,7 @@ def create_project(db: Session, payload: ProjectCreate) -> Project:
         target_users=payload.target_users,
         objectives=payload.objectives,
         constraints=payload.constraints,
+        analysis_data=payload.analysis_data,
         budget_min=payload.budget_min,
         budget_max=payload.budget_max,
         currency=payload.currency,
