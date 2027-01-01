@@ -146,6 +146,7 @@ def _search_web(query: str, api_key: str) -> tuple[str, list[dict[str, str]]]:
             },
             timeout=25.0,
         )
+
         response.raise_for_status()
         data = response.json()
 
@@ -156,6 +157,19 @@ def _search_web(query: str, api_key: str) -> tuple[str, list[dict[str, str]]]:
 
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code
+
+        # Log the provider response safely for diagnosis.
+        # Never log the request payload or API key.
+        response_text = getattr(exc.response, "text", "")
+
+        if not isinstance(response_text, str):
+            response_text = "<response body unavailable>"
+
+        logger.error(
+            "Tavily API error: HTTP %s | Response: %s",
+            status,
+            response_text[:2000],
+        )
 
         if status == 429:
             raise RuntimeError(
