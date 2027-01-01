@@ -26,6 +26,8 @@ import { ProjectsListView } from "@/components/projects/ProjectsListView";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
+import type { CompetitorAnalysisRequest } from "@/types/competitor";
+
 import type {
   DocumentAnalysis,
   HealthResponse,
@@ -117,6 +119,7 @@ export default function App() {
   const [analysisSourceText, setAnalysisSourceText] = useState("");
   const [analysisMode, setAnalysisMode] = useState<IntakeMode>("client");
   const [analysisFilename, setAnalysisFilename] = useState<string | null>(null);
+  const [competitorInitialRequest, setCompetitorInitialRequest] = useState<CompetitorAnalysisRequest | null>(null);
 
   // Workspace UI state
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -156,6 +159,15 @@ export default function App() {
     },
     [],
   );
+
+  const handleCompetitorResearch = useCallback((request: CompetitorAnalysisRequest) => {
+    setCompetitorInitialRequest(request);
+    navigate("competitors");
+  }, [navigate]);
+
+  const handleInitialResearchConsumed = useCallback(() => {
+    setCompetitorInitialRequest(null);
+  }, []);
 
   // Handle browser navigation
   useEffect(() => {
@@ -387,7 +399,7 @@ export default function App() {
   // Landing page
   if (route.view === "landing") {
     return (
-      <LandingPage onAnalysisComplete={handleAnalysisComplete} />
+      <LandingPage onAnalysisComplete={handleAnalysisComplete} onResearch={handleCompetitorResearch} />
     );
   }
 
@@ -501,6 +513,7 @@ export default function App() {
               }}
               onOpenProject={handleOpenProject}
               onAnalysisComplete={handleAnalysisComplete}
+              onResearch={handleCompetitorResearch}
             />
           )}
 
@@ -547,12 +560,13 @@ export default function App() {
 
               <DocumentUploadCard
                 onAnalysisComplete={handleAnalysisComplete}
+                onResearch={handleCompetitorResearch}
               />
             </div>
           )}
 
           {route.view === "competitors" && (
-            <CompetitorsView projects={projects} projectsLoading={projectsLoading} />
+            <CompetitorsView projects={projects} projectsLoading={projectsLoading} initialRequest={competitorInitialRequest} onInitialRequestConsumed={handleInitialResearchConsumed} />
           )}
 
           {route.view === "details" && (
