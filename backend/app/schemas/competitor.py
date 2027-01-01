@@ -10,6 +10,7 @@ class CompetitorAnalysisRequest(BaseModel):
     """Project context used to discover and compare online competitors."""
 
     project_name: str = Field(min_length=2, max_length=160)
+    mode: Literal["client", "personal"] = "client"
     project_description: str = Field(min_length=20, max_length=12000)
     target_users: str | None = Field(default=None, max_length=2000)
     current_features: list[str] = Field(default_factory=list, max_length=40)
@@ -33,6 +34,10 @@ class CompetitorItem(BaseModel):
     weaknesses_or_gaps: list[str] = Field(default_factory=list)
     notable_features: list[str] = Field(default_factory=list)
     source_urls: list[str] = Field(default_factory=list)
+    feature_inspirations: list[str] = Field(default_factory=list)
+    matches_client: list[str] = Field(default_factory=list)
+    client_gaps: list[str] = Field(default_factory=list)
+    differentiation_opportunities: list[str] = Field(default_factory=list)
 
 
 class FeatureRecommendation(BaseModel):
