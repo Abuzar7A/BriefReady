@@ -610,7 +610,6 @@ export default function App() {
                 initialFile={pendingIntake?.file}
                 initialMode={pendingIntake?.mode}
                 onInitialInputConsumed={handlePendingIntakeConsumed}
-                onAnalysisComplete={handleAnalysisComplete}
                 onResearch={handleCompetitorResearch}
               />
 
