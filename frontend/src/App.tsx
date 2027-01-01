@@ -169,40 +169,6 @@ export default function App() {
     setCompetitorInitialRequest(null);
   }, []);
 
-  const handleSaveRecommendations = useCallback(
-    async (
-      projectId: string | null,
-      request: CompetitorAnalysisRequest,
-      recommendations: FeatureRecommendation[],
-    ) => {
-      const additions = recommendations.map(
-        (item) => `${item.name} — ${item.implementation_hint}`,
-      );
-      let saved: ProjectRead;
-
-      if (projectId) {
-        const existing = await getProject(projectId);
-        const objectives = Array.from(new Set([...existing.objectives, ...additions]));
-        saved = await updateProject(projectId, { objectives });
-      } else {
-        saved = await createProject({
-          title: request.project_name,
-          raw_idea: request.project_description,
-          target_users: request.target_users ?? null,
-          objectives: additions,
-          status: "intake_complete",
-        });
-      }
-
-      setSelectedProject(saved);
-      await loadWorkspaceProjects();
-      setProjectsRefreshToken((token) => token + 1);
-      setGlobalNotice(`Saved ${recommendations.length} selected feature(s) to "${saved.title}".`);
-      navigate("details", saved.id);
-    },
-    [loadWorkspaceProjects, navigate],
-  );
-
   // Handle browser navigation
   useEffect(() => {
     const onHashChange = () => {
@@ -271,6 +237,40 @@ export default function App() {
       setProjectsLoading(false);
     }
   }, []);
+
+  const handleSaveRecommendations = useCallback(
+    async (
+      projectId: string | null,
+      request: CompetitorAnalysisRequest,
+      recommendations: FeatureRecommendation[],
+    ) => {
+      const additions = recommendations.map(
+        (item) => `${item.name} — ${item.implementation_hint}`,
+      );
+      let saved: ProjectRead;
+
+      if (projectId) {
+        const existing = await getProject(projectId);
+        const objectives = Array.from(new Set([...existing.objectives, ...additions]));
+        saved = await updateProject(projectId, { objectives });
+      } else {
+        saved = await createProject({
+          title: request.project_name,
+          raw_idea: request.project_description,
+          target_users: request.target_users ?? null,
+          objectives: additions,
+          status: "intake_complete",
+        });
+      }
+
+      setSelectedProject(saved);
+      await loadWorkspaceProjects();
+      setProjectsRefreshToken((token) => token + 1);
+      setGlobalNotice(`Saved ${recommendations.length} selected feature(s) to "${saved.title}".`);
+      navigate("details", saved.id);
+    },
+    [loadWorkspaceProjects, navigate],
+  );
 
   useEffect(() => {
     void loadHealth();
