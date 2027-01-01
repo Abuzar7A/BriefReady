@@ -457,7 +457,6 @@ export function LandingPage({ onOpenIntake }: LandingPageProps) {
                 </div>
               </div>
 
-}
 
               {error && (
                 <div
