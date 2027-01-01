@@ -615,7 +615,7 @@ export default function App() {
           )}
 
           {route.view === "competitors" && (
-            <CompetitorsView projects={projects} projectsLoading={projectsLoading} initialRequest={competitorInitialRequest} onInitialRequestConsumed={handleInitialResearchConsumed} onSaveRecommendations={handleSaveRecommendations} />
+            <CompetitorsView projects={projects} projectsLoading={projectsLoading} initialRequest={competitorInitialRequest} initialProjectId={selectedProject?.id ?? null} onInitialRequestConsumed={handleInitialResearchConsumed} onSaveRecommendations={handleSaveRecommendations} />
           )}
 
           {route.view === "details" && (
