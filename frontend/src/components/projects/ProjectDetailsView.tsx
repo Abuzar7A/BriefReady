@@ -624,7 +624,7 @@ export function ProjectDetailsView({
                   .slice(0, 5000) || null,
                 target_users: analysis.stakeholders
                   .map((point) => point.text)
-                  .join("\\n")
+                  .join("\n")
                   .slice(0, 2000) || null,
                 objectives: analysis.objectives.map((point) => point.text),
                 constraints: [
