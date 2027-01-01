@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ExternalLink, Lightbulb, Loader2, Search, ShieldAlert, Sparkles, Target } from "lucide-react";
 import { analyzeCompetitors } from "@/api/competitors";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -7,23 +7,43 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { CompetitorAnalysis } from "@/types/competitor";
+import type { CompetitorAnalysis, CompetitorAnalysisRequest } from "@/types/competitor";
 import type { ProjectRead } from "@/types/project";
 
-interface Props { projects: ProjectRead[]; projectsLoading: boolean; }
+interface Props { projects: ProjectRead[]; projectsLoading: boolean; initialRequest?: CompetitorAnalysisRequest | null; onInitialRequestConsumed?: () => void; }
 const priorityLabel = { must_have: "Must have", high_impact: "High impact", innovative: "Innovative" } as const;
 const priorityVariant = { must_have: "destructive", high_impact: "warning", innovative: "accent" } as const;
 
-export function CompetitorsView({ projects, projectsLoading }: Props) {
+export function CompetitorsView({ projects, projectsLoading, initialRequest, onInitialRequestConsumed }: Props) {
   const [selectedId, setSelectedId] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [users, setUsers] = useState("");
   const [features, setFeatures] = useState("");
   const [region, setRegion] = useState("Global");
+  const [mode, setMode] = useState<"client" | "personal">(initialRequest?.mode ?? "client");
   const [result, setResult] = useState<CompetitorAnalysis | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!initialRequest) return;
+    setName(initialRequest.project_name);
+    setDescription(initialRequest.project_description);
+    setUsers(initialRequest.target_users ?? "");
+    setFeatures(initialRequest.current_features.join("\n"));
+    setRegion(initialRequest.region ?? "Global");
+    setMode(initialRequest.mode);
+    setSelectedId("");
+    setError(null);
+    setResult(null);
+    setLoading(true);
+    analyzeCompetitors(initialRequest)
+      .then(setResult)
+      .catch((err) => setError(err instanceof Error ? err.message : "Online research failed. Please try again."))
+      .finally(() => setLoading(false));
+    onInitialRequestConsumed?.();
+  }, [initialRequest, onInitialRequestConsumed]);
 
   function loadProject(id: string) {
     setSelectedId(id);
@@ -40,7 +60,7 @@ export function CompetitorsView({ projects, projectsLoading }: Props) {
     event.preventDefault(); setLoading(true); setError(null); setResult(null);
     try {
       const data = await analyzeCompetitors({
-        project_name: name.trim(), project_description: description.trim(),
+        project_name: name.trim(), mode, project_description: description.trim(),
         target_users: users.trim() || null,
         current_features: features.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 40),
         region: region.trim() || "Global",
@@ -55,11 +75,15 @@ export function CompetitorsView({ projects, projectsLoading }: Props) {
     <header className="space-y-2">
       <div className="flex items-center gap-2"><div className="grid h-10 w-10 place-items-center rounded-xl bg-accent text-primary"><Target className="h-5 w-5" /></div><Badge variant="accent">AI market research</Badge></div>
       <h2 className="text-[26px] font-bold tracking-tight">Competitor intelligence</h2>
-      <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">Discover real applications competing for the same users, compare their capabilities, and uncover features that could give your idea a meaningful advantage.</p>
+      <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">Choose client comparison to measure a solution against direct competitors, or explore a personal idea to discover related products and feature inspiration.</p>
     </header>
     <Card className="v2-card rounded-[16px]">
       <CardHeader><CardTitle>Research your idea</CardTitle><CardDescription>Load a saved brief or enter a project manually. Gemini researches online sources for this analysis.</CardDescription></CardHeader>
       <CardContent><form onSubmit={(e) => void submit(e)} className="space-y-4">
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-secondary/60 p-1">
+          <button type="button" onClick={() => setMode("client")} className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${mode === "client" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Client project comparison</button>
+          <button type="button" onClick={() => setMode("personal")} className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${mode === "personal" ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Personal idea exploration</button>
+        </div>
         {projects.length > 0 && <div className="space-y-1.5"><label htmlFor="competitor-project" className="text-sm font-medium">Load a saved project (optional)</label><select id="competitor-project" value={selectedId} onChange={(e) => loadProject(e.target.value)} disabled={loading || projectsLoading} className="h-10 w-full rounded-lg border border-input bg-white px-3 text-sm"><option value="">Enter a project manually</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}</select></div>}
         {projectsLoading && <p className="text-xs text-muted-foreground">Loading saved briefs…</p>}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -78,11 +102,17 @@ export function CompetitorsView({ projects, projectsLoading }: Props) {
     </Card>
     {result && <div className="space-y-6">
       <Card className="rounded-[16px] border-primary/20 bg-accent/30"><CardHeader><div className="flex items-center gap-2 text-primary"><Sparkles className="h-4 w-4" /><span className="text-xs font-semibold uppercase tracking-wide">Market overview</span></div><CardTitle>{result.project_name}</CardTitle><CardDescription>{result.market_summary}</CardDescription></CardHeader><CardContent className="flex flex-wrap gap-2 text-xs text-muted-foreground"><Badge variant="secondary">{result.competitors.length} competitors found</Badge><Badge variant="secondary">{result.recommendations.length} feature ideas</Badge><span>Researched {new Date(result.researched_at).toLocaleString()}</span></CardContent></Card>
-      <section className="space-y-3"><h3 className="text-lg font-semibold">Applications in the market</h3><div className="grid gap-3 lg:grid-cols-2">{result.competitors.map((c) => <Card key={c.name} className="rounded-[14px]"><CardHeader><div className="flex items-start justify-between gap-3"><div><CardTitle>{c.name}</CardTitle><CardDescription className="mt-1">{c.description}</CardDescription></div>{c.website && <a href={c.website} target="_blank" rel="noreferrer" aria-label={"Visit " + c.name} className="text-primary"><ExternalLink className="h-4 w-4" /></a>}</div></CardHeader><CardContent className="space-y-3 text-sm">
+      <section className="space-y-3"><h3 className="text-lg font-semibold">{mode === "client" ? "Direct competitors & client comparison" : "Related products & inspiration"}</h3><div className="grid gap-3 lg:grid-cols-2">{result.competitors.map((c) => <Card key={c.name} className="rounded-[14px]"><CardHeader><div className="flex items-start justify-between gap-3"><div><CardTitle>{c.name}</CardTitle><CardDescription className="mt-1">{c.description}</CardDescription></div>{c.website && <a href={c.website} target="_blank" rel="noreferrer" aria-label={"Visit " + c.name} className="text-primary"><ExternalLink className="h-4 w-4" /></a>}</div></CardHeader><CardContent className="space-y-3 text-sm">
         {c.notable_features.length > 0 && <div><p className="mb-1 text-xs font-semibold uppercase text-muted-foreground">Notable features</p><ul className="list-disc space-y-1 pl-5">{c.notable_features.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
+        {c.feature_inspirations.length > 0 && <div className="rounded-lg border border-primary/15 bg-accent/50 p-3"><p className="mb-1 text-xs font-semibold uppercase text-primary">Feature inspiration from this product</p><ul className="list-disc space-y-1 pl-4">{c.feature_inspirations.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
+        {mode === "client" && <div className="grid gap-3 sm:grid-cols-2">
+          {c.matches_client.length > 0 && <div><p className="mb-1 text-xs font-semibold text-ok">Already covered by the client</p><ul className="list-disc space-y-1 pl-4">{c.matches_client.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
+          {c.client_gaps.length > 0 && <div><p className="mb-1 text-xs font-semibold text-warn">Potential client gaps</p><ul className="list-disc space-y-1 pl-4">{c.client_gaps.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
+          {c.differentiation_opportunities.length > 0 && <div className="sm:col-span-2"><p className="mb-1 text-xs font-semibold text-primary">Ways to differentiate</p><ul className="list-disc space-y-1 pl-4">{c.differentiation_opportunities.map((x, i) => <li key={i}>{x}</li>)}</ul></div>}
+        </div>}
         <div className="grid gap-3 sm:grid-cols-2"><div><p className="mb-1 text-xs font-semibold text-ok">Strengths</p><ul className="list-disc space-y-1 pl-4">{c.strengths.map((x, i) => <li key={i}>{x}</li>)}</ul></div><div><p className="mb-1 text-xs font-semibold text-warn">Gaps / opportunities</p><ul className="list-disc space-y-1 pl-4">{c.weaknesses_or_gaps.map((x, i) => <li key={i}>{x}</li>)}</ul></div></div>
       </CardContent></Card>)}</div></section>
-      <section className="space-y-3"><div className="flex items-center gap-2"><Lightbulb className="h-5 w-5 text-primary" /><h3 className="text-lg font-semibold">Features that could make your product stand out</h3></div><p className="text-sm text-muted-foreground">Recommendations are based on your project and gathered competitor evidence. They are ideas to evaluate, not guaranteed market advantages.</p><div className="grid gap-3">{result.recommendations.map((x, i) => <Card key={x.name + i} className="rounded-[14px]"><CardContent className="space-y-3 p-5"><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{x.name}</h4><Badge variant={priorityVariant[x.priority]}>{priorityLabel[x.priority]}</Badge></div><p className="text-sm">{x.rationale}</p><div className="grid gap-3 sm:grid-cols-2"><div className="rounded-lg bg-secondary/70 p-3"><p className="mb-1 text-xs font-semibold">User value</p><p className="text-sm text-muted-foreground">{x.user_value}</p></div><div className="rounded-lg bg-secondary/70 p-3"><p className="mb-1 text-xs font-semibold">Competitive gap</p><p className="text-sm text-muted-foreground">{x.competitive_gap}</p></div></div><p className="text-sm text-muted-foreground"><strong className="text-foreground">Implementation idea:</strong> {x.implementation_hint}</p></CardContent></Card>)}</div></section>
+      <section className="space-y-3"><div className="flex items-center gap-2"><Lightbulb className="h-5 w-5 text-primary" /><h3 className="text-lg font-semibold">{mode === "client" ? "Features that differentiate the client solution" : "Features to explore for your idea"}</h3></div><p className="text-sm text-muted-foreground">Recommendations are based on your project and gathered competitor evidence. They are ideas to evaluate, not guaranteed market advantages.</p><div className="grid gap-3">{result.recommendations.map((x, i) => <Card key={x.name + i} className="rounded-[14px]"><CardContent className="space-y-3 p-5"><div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{x.name}</h4><Badge variant={priorityVariant[x.priority]}>{priorityLabel[x.priority]}</Badge></div><p className="text-sm">{x.rationale}</p><div className="grid gap-3 sm:grid-cols-2"><div className="rounded-lg bg-secondary/70 p-3"><p className="mb-1 text-xs font-semibold">User value</p><p className="text-sm text-muted-foreground">{x.user_value}</p></div><div className="rounded-lg bg-secondary/70 p-3"><p className="mb-1 text-xs font-semibold">Competitive gap</p><p className="text-sm text-muted-foreground">{x.competitive_gap}</p></div></div><p className="text-sm text-muted-foreground"><strong className="text-foreground">Implementation idea:</strong> {x.implementation_hint}</p></CardContent></Card>)}</div></section>
       {result.comparison_dimensions.length > 0 && <Card className="rounded-[14px]"><CardHeader><CardTitle>What to compare</CardTitle><CardDescription>Dimensions for a side-by-side product review.</CardDescription></CardHeader><CardContent className="flex flex-wrap gap-2">{result.comparison_dimensions.map((x, i) => <Badge variant="outline" key={i}>{x}</Badge>)}</CardContent></Card>}
       <Card className="rounded-[14px]"><CardHeader><CardTitle>Research sources</CardTitle><CardDescription>References used for this competitor scan. Verify important claims against the source.</CardDescription></CardHeader><CardContent className="space-y-2">{result.sources.map((s) => <a key={s.url} href={s.url} target="_blank" rel="noreferrer" className="flex items-center justify-between gap-3 rounded-lg border border-border p-3 text-sm hover:bg-secondary"><span className="min-w-0 truncate">{s.title}</span><ExternalLink className="h-4 w-4 shrink-0 text-primary" /></a>)}{result.research_limitations.map((x, i) => <p key={i} className="text-xs text-muted-foreground">Research limitation: {x}</p>)}</CardContent></Card>
     </div>}
