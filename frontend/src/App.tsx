@@ -313,66 +313,6 @@ export default function App() {
     }
   }, [route.view, route.projectId, loadProjectDetail]);
 
-  // Analyze and automatically save the completed brief
-  const handleAnalysisComplete = useCallback(
-    async (
-      analysis: DocumentAnalysis,
-      sourceText: string,
-      mode: IntakeMode,
-      filename: string | null,
-    ): Promise<void> => {
-      const filenameTitle = filename && filename !== "Pasted project text"
-        ? filename.replace(/\.[^/.]+$/, "").trim()
-        : "";
-
-      const firstLine = sourceText
-        .split(/\r?\n/)
-        .find((line) => line.trim().length >= 3)
-        ?.trim();
-
-      const title = (
-        filenameTitle || firstLine || "New project brief"
-      ).slice(0, 200);
-
-      const payload: ProjectCreatePayload = {
-        title,
-        raw_idea: sourceText,
-        problem_statement:
-          analysis.core_problem
-            .map((point) => point.text)
-            .join("\n")
-            .slice(0, 5000) || null,
-        target_users:
-          analysis.stakeholders
-            .map((point) => point.text)
-            .join("\n")
-            .slice(0, 2000) || null,
-        objectives: analysis.objectives.map((point) => point.text),
-        constraints: [
-          ...analysis.technical_constraints,
-          ...analysis.non_functional_requirements,
-        ].map((point) => point.text),
-        analysis_data: analysis,
-        status: "intake_complete",
-      };
-
-      // Save the analysis, but keep the user in the intake workspace so they can decide whether to research competitors next.
-      const created = await createProject(payload);
-
-      setSelectedProject(created);
-      setCurrentAnalysis(analysis);
-      setAnalysisSourceText(sourceText);
-      setAnalysisMode(mode);
-      setAnalysisFilename(filename);
-
-      await loadWorkspaceProjects();
-      setProjectsRefreshToken((token) => token + 1);
-
-      setGlobalNotice("Gemini analysis saved to your brief. You can now choose whether to analyse competitors online.");
-    },
-    [loadWorkspaceProjects],
-  );
-
   // Open project
   const handleOpenProject = useCallback(
     (project: ProjectRead) => {
