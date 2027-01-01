@@ -1,29 +1,17 @@
 
 import { useRef, useState } from "react";
-import {
-  analyzeDocument,
-  extractDocumentText,
-} from "@/api/documents";
-import type { DocumentAnalysis } from "@/types/project";
-import type { CompetitorAnalysisRequest } from "@/types/competitor";
 
 type IntakeMode = "client" | "personal";
 type SourceMenu = "text" | "document" | null;
 type TextSource = "general" | "email" | "whatsapp";
 
 interface LandingPageProps {
-  onAnalysisComplete: (
-    analysis: DocumentAnalysis,
-    sourceText: string,
-    mode: IntakeMode,
-    filename: string | null,
-  ) => Promise<void>;
-  onResearch: (request: CompetitorAnalysisRequest) => void;
+  onOpenIntake: (text: string, file: File | null, mode: IntakeMode) => void;
 }
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
-export function LandingPage({ onAnalysisComplete, onResearch }: LandingPageProps) {
+export function LandingPage({ onOpenIntake }: LandingPageProps) {
   const [mode, setMode] = useState<IntakeMode>("client");
   const [prompt, setPrompt] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -108,94 +96,12 @@ export function LandingPage({ onAnalysisComplete, onResearch }: LandingPageProps
     }
   }
 
-  async function handleResearch() {
-    if (!prompt.trim() && !file) {
-      setError("Add a project statement or upload a document before researching.");
-      return;
-    }
-
-    setLoading(true);
-    setError("");
-    try {
-      let projectText = prompt.trim();
-      if (file) {
-        setStatus("Reading your document for online research...");
-        const extraction = await extractDocumentText(file);
-        projectText = [projectText, extraction.extracted_text].filter(Boolean).join("\n\n");
-      }
-      if (projectText.trim().length < 20) {
-        throw new Error("Please provide at least 20 characters of project details.");
-      }
-      const filenameTitle = file?.name.replace(/\.[^/.]+$/, "").trim();
-      const firstLine = projectText.split(/\r?\n/).find((line) => line.trim().length >= 3)?.trim();
-      onResearch({
-        project_name: (filenameTitle || firstLine || (mode === "client" ? "Client project" : "Personal idea")).slice(0, 160),
-        mode,
-        project_description: projectText.trim().slice(0, 12000),
-        target_users: null,
-        current_features: [],
-        region: "Global",
-      });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to prepare your project for online research.");
-      setLoading(false);
-      setStatus("");
-    }
-  }
-
-  async function handleSubmit() {
+  function handleSubmit() {
     if (!prompt.trim() && !file) {
       setError("Add some project details or upload a document first.");
       return;
     }
-
-    setLoading(true);
-    setError("");
-
-    try {
-      let documentText = prompt.trim();
-
-      if (file) {
-        setStatus("Extracting information from your document...");
-
-        const extraction = await extractDocumentText(file);
-
-        documentText = [
-          documentText,
-          extraction.extracted_text,
-        ]
-          .filter(Boolean)
-          .join("\n\n");
-      }
-
-      if (!documentText.trim()) {
-        throw new Error(
-          "No readable text was found. Please try another document.",
-        );
-      }
-
-      setStatus("Understanding your requirements with AI...");
-
-      const analysis = await analyzeDocument(documentText);
-
-      setStatus("Preparing your brief...");
-
-      await onAnalysisComplete(
-        analysis,
-        documentText,
-        mode,
-        file?.name ?? null,
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong while analysing your input.",
-      );
-    } finally {
-      setLoading(false);
-      setStatus("");
-    }
+    onOpenIntake(prompt.trim(), file, mode);
   }
 
   return (
@@ -271,15 +177,7 @@ export function LandingPage({ onAnalysisComplete, onResearch }: LandingPageProps
                 Personal idea
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => void handleResearch()}
-              disabled={loading || (!prompt.trim() && !file)}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-primary/30 bg-accent px-5 py-2.5 text-sm font-bold text-primary transition hover:border-primary hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {mode === "client" ? "Compare with competitors" : "Explore this idea online"}
-              <span>↗</span>
-            </button>
+
           </div>
 
           <section className="mt-5 overflow-visible rounded-[22px] border border-border bg-card shadow-[var(--shadow-card)]">
@@ -559,7 +457,7 @@ export function LandingPage({ onAnalysisComplete, onResearch }: LandingPageProps
                     {loading ? (
                       <>
                         <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-                        Analysing...
+                        Opening intake...
                       </>
                     ) : (
                       <>
